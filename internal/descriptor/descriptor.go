@@ -45,6 +45,9 @@ type Attribute struct {
 	MaxLength      int
 	Pattern        string
 	Description    string
+	// ReadDescription describes the attribute in a data source, when the
+	// response's description differs from the request's in Description.
+	ReadDescription string
 }
 
 // Operation is one API operation of a resource.

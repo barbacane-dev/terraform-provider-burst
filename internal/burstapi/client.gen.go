@@ -72,21 +72,37 @@ func (e UpdateAdminUserJSONBodyRole) Valid() bool {
 
 // AdminUser User record as seen by administrators, includes role and deactivation status.
 type AdminUser struct {
-	CreatedAt     time.Time     `json:"createdAt"`
-	DeactivatedAt *time.Time    `json:"deactivatedAt,omitempty"`
-	DisplayName   string        `json:"displayName"`
-	Email         *string       `json:"email,omitempty"`
-	Id            string        `json:"id"`
-	IsBot         bool          `json:"isBot"`
-	Role          AdminUserRole `json:"role"`
-	Username      string        `json:"username"`
+	// CreatedAt When the account was created.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// DeactivatedAt When the account was deactivated. Absent for an active account.
+	DeactivatedAt *time.Time `json:"deactivatedAt,omitempty"`
+
+	// DisplayName Name shown in messages and member lists.
+	DisplayName string `json:"displayName"`
+
+	// Email Email address, when Burst has one.
+	Email *string `json:"email,omitempty"`
+
+	// Id Prefixed user ID.
+	Id string `json:"id"`
+
+	// IsBot Whether the account is a bot.
+	IsBot bool `json:"isBot"`
+
+	// Role Instance role, which sets what the account may do across the instance.
+	Role AdminUserRole `json:"role"`
+
+	// Username Unique handle, shown as @username.
+	Username string `json:"username"`
 }
 
-// AdminUserRole defines model for AdminUser.Role.
+// AdminUserRole Instance role, which sets what the account may do across the instance.
 type AdminUserRole string
 
-// CustomEmoji defines model for CustomEmoji.
+// CustomEmoji A custom emoji: a shortcode and the image it stands for.
 type CustomEmoji struct {
+	// CreatedAt When the emoji was uploaded.
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy User ID of the emoji creator.
@@ -191,8 +207,11 @@ type CreateCustomEmojiMultipartBody struct {
 
 // UpdateAdminUserJSONBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONBody struct {
-	Deactivated *bool                        `json:"deactivated,omitempty"`
-	Role        *UpdateAdminUserJSONBodyRole `json:"role,omitempty"`
+	// Deactivated `true` deactivates the account; `false` reactivates it.
+	Deactivated *bool `json:"deactivated,omitempty"`
+
+	// Role Instance role to give the account.
+	Role *UpdateAdminUserJSONBodyRole `json:"role,omitempty"`
 }
 
 // UpdateAdminUserJSONBodyRole defines model for UpdateAdminUserJSONBody.Role.

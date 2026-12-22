@@ -263,8 +263,13 @@ func buildResource(name string, ops map[string]*operation, s resourceSettings) (
 		attr.Description = clean(resp.Description)
 		if reqSchema != nil {
 			applyConstraints(&attr, reqSchema)
-			if attr.Description == "" {
-				attr.Description = clean(reqSchema.Description)
+			// What the request says of a field describes setting it; the
+			// response's wording stays for reading it.
+			if d := clean(reqSchema.Description); d != "" && d != attr.Description {
+				if attr.Description != "" {
+					attr.ReadDescription = attr.Description
+				}
+				attr.Description = d
 			}
 			if inCreate && createReq.get(field).Default != nil {
 				attr.Default = scalar(createReq.get(field).Default)

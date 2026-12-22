@@ -40,7 +40,7 @@ resource "burst_channel_member" "alice" {
 
 - `binding_id` (String) The group binding that granted the membership, or null for one added by hand. A bound membership cannot be removed or have its role changed; the binding owns it.
 - `id` (String) `channel_id` and `user_id`, joined with `/`.
-- `joined_at` (String)
+- `joined_at` (String) When the user joined or was added.
 
 ## Import
 

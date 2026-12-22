@@ -26,16 +26,16 @@ resource "burst_channel_group_binding" "sre" {
 
 ### Required
 
-- `channel_id` (String) Channel ID (prefixed with ch_ or raw UUID). Changing it replaces the channel group binding.
-- `group` (String) The group as the identity provider names it in the groups claim. Changing it replaces the channel group binding.
+- `channel_id` (String) ID of the channel the binding grants membership of. Changing it replaces the channel group binding.
+- `group` (String) Identity provider group, matched against the groups Burst reads at each sign-in. Changing it replaces the channel group binding.
 
 ### Optional
 
-- `role` (String) One of `member`, `moderator`. Defaults to `member`.
+- `role` (String) Channel role to grant. One of `member`, `moderator`. Defaults to `member`.
 
 ### Read-Only
 
-- `created_at` (String)
+- `created_at` (String) When the binding was created.
 - `id` (String) The ID of the channel group binding.
 
 ## Import

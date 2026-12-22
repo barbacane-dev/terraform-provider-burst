@@ -240,6 +240,7 @@ paths:
           url: "env://BURST_UPSTREAM_URL"
       requestBody:
         required: true
+        description: Profile fields to change.
         content:
           application/json:
             schema:
@@ -277,6 +278,7 @@ paths:
           url: "env://BURST_UPSTREAM_URL"
       requestBody:
         required: true
+        description: The custom status to show.
         content:
           application/json:
             schema:
@@ -412,6 +414,7 @@ paths:
           url: "env://BURST_UPSTREAM_URL"
       requestBody:
         required: true
+        description: The whole do-not-disturb setting, which replaces the current one.
         content:
           application/json:
             schema:
@@ -611,6 +614,7 @@ paths:
                   - items
                 properties:
                   items:
+                    description: The channels in this page.
                     type: array
                     maxItems: 200
                     items:
@@ -917,6 +921,7 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: false
+        description: Whom to add. Without a body the caller joins.
         content:
           application/json:
             schema:
@@ -1090,6 +1095,7 @@ paths:
         - $ref: "#/components/parameters/UserId"
       requestBody:
         required: true
+        description: The member's new channel role.
         content:
           application/json:
             schema:
@@ -1731,11 +1737,13 @@ paths:
                 required: [items]
                 properties:
                   items:
+                    description: Every custom emoji.
                     type: array
                     maxItems: 1000
                     items:
                       $ref: "#/components/schemas/CustomEmoji"
                   cursor:
+                    description: "Always null: the list is not paginated."
                     type: ["string", "null"]
                     maxLength: 40
         "401":
@@ -2051,6 +2059,7 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: true
+        description: The caller's notification level for the channel.
         content:
           application/json:
             schema:
@@ -2222,6 +2231,7 @@ paths:
             maxLength: 40
       requestBody:
         required: true
+        description: The role to give, or the account to deactivate or reactivate.
         content:
           application/json:
             schema:
@@ -2229,9 +2239,11 @@ paths:
               minProperties: 1
               properties:
                 role:
+                  description: Instance role to give the account.
                   type: string
                   enum: [admin, integrator, moderator, member, guest]
                 deactivated:
+                  description: "`true` deactivates the account; `false` reactivates it."
                   type: boolean
       responses:
         "200":
@@ -2328,6 +2340,7 @@ paths:
               - admin
       requestBody:
         required: true
+        description: The channel to create.
         content:
           application/json:
             schema:
@@ -2456,22 +2469,27 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: true
+        description: Fields to change. Fields left out keep their value.
         content:
           application/json:
             schema:
               type: object
               properties:
                 isArchived:
+                  description: "`true` archives the channel; `false` restores it."
                   type: boolean
                 name:
+                  description: New display name.
                   type: string
                   pattern: "^.+$"
                   maxLength: 128
                 topic:
+                  description: New topic. An empty string clears it.
                   type: string
                   pattern: "^[\\s\\S]*$"
                   maxLength: 512
                 description:
+                  description: New description. An empty string clears it.
                   type: string
                   pattern: "^[\\s\\S]*$"
                   maxLength: 2048
@@ -2609,6 +2627,7 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: true
+        description: The group to bind and the role it grants.
         content:
           application/json:
             schema:
@@ -2751,6 +2770,7 @@ paths:
             maxLength: 40
       requestBody:
         required: true
+        description: The binding's new channel role.
         content:
           application/json:
             schema:
@@ -2919,6 +2939,7 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: true
+        description: The user to add and their channel role.
         content:
           application/json:
             schema:
@@ -3047,6 +3068,7 @@ paths:
         - $ref: "#/components/parameters/UserId"
       requestBody:
         required: true
+        description: The member's new channel role.
         content:
           application/json:
             schema:
@@ -3253,6 +3275,7 @@ paths:
             maxLength: 40
       requestBody:
         required: true
+        description: The key's name and optional expiry.
         content:
           application/json:
             schema:
@@ -3534,6 +3557,7 @@ paths:
               - admin
       requestBody:
         required: false
+        description: What to export.
         content:
           application/json:
             schema:
@@ -3757,11 +3781,13 @@ paths:
                 required: [items]
                 properties:
                   items:
+                    description: Every custom emoji.
                     type: array
                     maxItems: 1000
                     items:
                       $ref: "#/components/schemas/CustomEmoji"
                   cursor:
+                    description: "Always null: the list is not paginated."
                     type: ["string", "null"]
                     maxLength: 40
         "401":
@@ -3797,6 +3823,7 @@ paths:
               - admin
       requestBody:
         required: true
+        description: The shortcode and the image file.
         content:
           multipart/form-data:
             schema:
@@ -4027,6 +4054,7 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
       requestBody:
         required: true
+        description: The webhook to create.
         content:
           application/json:
             schema:
@@ -4117,6 +4145,7 @@ paths:
         - $ref: "#/components/parameters/WebhookId"
       requestBody:
         required: true
+        description: Fields to change. Fields left out keep their value.
         content:
           application/json:
             schema:
@@ -4245,6 +4274,7 @@ paths:
         - $ref: "#/components/parameters/WebhookId"
       requestBody:
         required: true
+        description: The message to post to the webhook's channel.
         content:
           application/json:
             schema:
@@ -4379,6 +4409,7 @@ paths:
               - integrator
       requestBody:
         required: true
+        description: The bot's username and display name.
         content:
           application/json:
             schema:
@@ -4499,6 +4530,7 @@ paths:
             maxLength: 40
       requestBody:
         required: true
+        description: Fields to change. Fields left out keep their value.
         content:
           application/json:
             schema:
@@ -4606,6 +4638,7 @@ paths:
       x-barbacane-middlewares: []
       parameters:
         - name: path
+          description: The rest of the path under /api/.
           in: path
           required: true
           allowReserved: true
@@ -4640,6 +4673,7 @@ paths:
       x-barbacane-middlewares: []
       parameters:
         - name: path
+          description: Path of the file to serve; paths with no file serve index.html.
           in: path
           required: true
           allowReserved: true
@@ -4928,25 +4962,30 @@ components:
           description: Prefixed user ID.
           example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         username:
+          description: Unique handle, shown as @username.
           type: string
           pattern: "^[a-zA-Z0-9._-]+$"
           maxLength: 64
           example: "alice"
         displayName:
+          description: Name shown in messages and member lists.
           type: string
           pattern: "^[^\\x00-\\x1f]+$"
           maxLength: 128
           example: "Alice Martin"
         email:
+          description: Email address, when Burst has one.
           type: string
           format: email
           maxLength: 255
           example: "alice@example.com"
         avatarUrl:
+          description: URL of the avatar image, when there is one.
           type: string
           format: uri
           maxLength: 2048
         role:
+          description: Instance role, which sets what the user may do across the instance.
           type: string
           enum:
             - admin
@@ -4956,6 +4995,7 @@ components:
             - guest
           example: "member"
         status:
+          description: Presence as stored. Live presence changes arrive as WebSocket presence events.
           type: string
           enum:
             - online
@@ -4987,9 +5027,11 @@ components:
           description: When the user's current do-not-disturb period ends. Absent when they are not quiet.
           example: "2026-09-25T05:00:00+00:00"
         isBot:
+          description: Whether the account is a bot.
           type: boolean
           example: false
         createdAt:
+          description: When the account was created.
           type: string
           format: date-time
           maxLength: 30
@@ -5002,6 +5044,7 @@ components:
         - items
       properties:
         items:
+          description: The users in this page.
           type: array
           maxItems: 200
           items:
@@ -5105,6 +5148,7 @@ components:
           description: Prefixed channel ID.
           example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         kind:
+          description: "`public` and `private` channels have a name; `dm` and `group_dm` are direct conversations."
           type: string
           enum:
             - public
@@ -5113,6 +5157,7 @@ components:
             - group_dm
           example: "public"
         name:
+          description: Display name of a public or private channel.
           type: string
           pattern: "^.+$"
           maxLength: 128
@@ -5124,32 +5169,39 @@ components:
           description: URL-friendly channel identifier.
           example: "engineering"
         topic:
+          description: Short line shown in the channel header.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 512
           example: "Engineering discussions"
         description:
+          description: Longer text about the channel's purpose.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 2048
           example: "Main channel for the engineering team"
         createdBy:
+          description: ID of the user who created the channel.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
           example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         isArchived:
+          description: Whether the channel is archived. An archived channel is read-only.
           type: boolean
           example: false
         isReadonly:
+          description: A read-only channel takes no new messages. Archiving a channel makes it read-only; unarchiving it lifts that.
           type: boolean
           example: false
         createdAt:
+          description: When the channel was created.
           type: string
           format: date-time
           maxLength: 30
           example: "2026-03-06T10:00:00Z"
         updatedAt:
+          description: When the channel was last changed.
           type: string
           format: date-time
           maxLength: 30
@@ -5168,16 +5220,19 @@ components:
         - name
       properties:
         name:
+          description: Display name.
           type: string
           pattern: "^.+$"
           maxLength: 128
           example: "engineering"
         slug:
+          description: URL-friendly identifier, unique across channels. Derived from the name when absent.
           type: string
           pattern: "^[a-z0-9-]+$"
           maxLength: 128
           example: "engineering"
         kind:
+          description: "`public` channels can be joined by anyone; `private` ones only by being added."
           type: string
           enum:
             - public
@@ -5185,10 +5240,12 @@ components:
           default: public
           example: "public"
         topic:
+          description: Short line shown in the channel header.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 512
         description:
+          description: Longer text about the channel's purpose.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 2048
@@ -5198,14 +5255,17 @@ components:
       description: Request body for updating a channel.
       properties:
         name:
+          description: New display name.
           type: string
           pattern: "^.+$"
           maxLength: 128
         topic:
+          description: New topic. An empty string clears it.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 512
         description:
+          description: New description. An empty string clears it.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 2048
@@ -5219,11 +5279,13 @@ components:
         - joinedAt
       properties:
         userId:
+          description: ID of the member.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
           example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         role:
+          description: Channel role. `owner` is the user who created the channel through the channel API.
           type: string
           enum:
             - owner
@@ -5231,6 +5293,7 @@ components:
             - member
           example: "member"
         joinedAt:
+          description: When the user joined or was added.
           type: string
           format: date-time
           maxLength: 30
@@ -5265,11 +5328,13 @@ components:
           description: Prefixed message ID.
           example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         channelId:
+          description: ID of the channel the message was posted in.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 39
           example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         userId:
+          description: ID of the author.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
@@ -5314,6 +5379,7 @@ components:
           items:
             $ref: "#/components/schemas/Attachment"
         createdAt:
+          description: When the message was posted.
           type: string
           format: date-time
           maxLength: 30
@@ -5326,6 +5392,7 @@ components:
         - items
       properties:
         items:
+          description: The messages in this page.
           type: array
           maxItems: 200
           items:
@@ -5343,6 +5410,7 @@ components:
         - items
       properties:
         items:
+          description: The members in this page.
           type: array
           maxItems: 10000
           items:
@@ -5353,6 +5421,7 @@ components:
           description: Cursor for next page, absent if no more results.
 
     CustomEmoji:
+      description: "A custom emoji: a shortcode and the image it stands for."
       type: object
       required: [id, shortcode, imageUrl, createdBy, createdAt]
       properties:
@@ -5376,11 +5445,13 @@ components:
           maxLength: 40
           description: User ID of the emoji creator.
         createdAt:
+          description: When the emoji was uploaded.
           type: string
           maxLength: 40
           format: date-time
 
     UpdateProfileRequest:
+      description: Profile fields to change. Fields left out keep their value.
       type: object
       minProperties: 1
       properties:
@@ -5438,11 +5509,13 @@ components:
       additionalProperties: false
       properties:
         start:
+          description: Start of the quiet window, as HH:MM in timeZone.
           type: string
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           maxLength: 5
           example: "22:00"
         end:
+          description: End of the quiet window, as HH:MM in timeZone.
           type: string
           pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"
           maxLength: 5
@@ -5473,6 +5546,7 @@ components:
           maxLength: 40
           description: Notifications are held back until this time. Absent when not snoozed.
         schedule:
+          description: Weekly quiet hours. Absent when none are set.
           $ref: "#/components/schemas/DoNotDisturbSchedule"
         quietUntil:
           type: string
@@ -5491,6 +5565,7 @@ components:
           maxLength: 40
           description: Must be in the future.
         schedule:
+          description: Weekly quiet hours. Absent to clear them.
           $ref: "#/components/schemas/DoNotDisturbSchedule"
 
     Export:
@@ -5504,10 +5579,12 @@ components:
         - createdAt
       properties:
         id:
+          description: Prefixed export ID.
           type: string
           pattern: "^exp_[0-9a-f-]{36}$"
           maxLength: 40
         scope:
+          description: "`instance` exports every channel; `channel` exports one."
           type: string
           enum: [instance, channel]
         channelId:
@@ -5515,9 +5592,11 @@ components:
           maxLength: 40
           description: The exported channel, for a channel export.
         status:
+          description: "`pending` until the export starts, then `running`, then `completed` or `failed`."
           type: string
           enum: [pending, running, completed, failed]
         requestedBy:
+          description: ID of the admin who requested the export.
           type: string
           maxLength: 40
         sizeBytes:
@@ -5531,29 +5610,35 @@ components:
           maxLength: 2048
           description: Why the export failed.
         createdAt:
+          description: When the export was requested.
           type: string
           format: date-time
           maxLength: 40
         completedAt:
+          description: When the export completed or failed. Absent before then.
           type: string
           format: date-time
           maxLength: 40
 
     ExportList:
+      description: Cursor-paginated list of data exports, newest first.
       type: object
       required:
         - items
       properties:
         items:
+          description: The exports in this page.
           type: array
           maxItems: 50
           items:
             $ref: "#/components/schemas/Export"
         cursor:
+          description: Cursor for the next page, absent if no more results.
           type: string
           maxLength: 64
 
     CreateExportRequest:
+      description: "What to export: one channel, or the whole instance."
       type: object
       additionalProperties: false
       properties:
@@ -5668,10 +5753,12 @@ components:
       required: [id, channelId, group, role, createdAt]
       properties:
         id:
+          description: Prefixed binding ID.
           type: string
           pattern: "^gb_[0-9a-f-]{36}$"
           maxLength: 40
         channelId:
+          description: ID of the channel the binding grants membership of.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 40
@@ -5681,41 +5768,50 @@ components:
           maxLength: 256
           description: The group as the identity provider names it in the groups claim.
         role:
+          description: Channel role the binding grants. A guest is granted `member` whatever this says.
           type: string
           enum: [member, moderator]
         createdAt:
+          description: When the binding was created.
           type: string
           format: date-time
           maxLength: 40
 
     GroupBindingList:
+      description: A channel's group bindings.
       type: object
       required: [items]
       properties:
         items:
+          description: The channel's bindings, in group name order.
           type: array
           maxItems: 1000
           items:
             $ref: "#/components/schemas/GroupBinding"
 
     CreateGroupBindingRequest:
+      description: The group to bind and the channel role it grants.
       type: object
       required: [group]
       properties:
         group:
+          description: Identity provider group, matched against the groups Burst reads at each sign-in.
           type: string
           pattern: "^.+$"
           maxLength: 256
         role:
+          description: Channel role to grant.
           type: string
           enum: [member, moderator]
           default: member
 
     UpdateGroupBindingRequest:
+      description: The channel role the binding grants from now on.
       type: object
       required: [role]
       properties:
         role:
+          description: Channel role to grant.
           type: string
           enum: [member, moderator]
 
@@ -5810,11 +5906,13 @@ components:
           description: Prefixed message ID.
           example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         channelId:
+          description: ID of the channel the message was posted in.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 39
           example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         userId:
+          description: ID of the author.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
@@ -5838,6 +5936,7 @@ components:
             Suitable for rendering in search result UIs.
           example: "The <mark>deploy</mark> <mark>fix</mark> is ready for review"
         createdAt:
+          description: When the message was posted.
           type: string
           format: date-time
           maxLength: 30
@@ -5850,6 +5949,7 @@ components:
         - items
       properties:
         items:
+          description: The matching messages in this page.
           type: array
           maxItems: 200
           items:
@@ -5898,6 +5998,7 @@ components:
           description: Additional metadata (e.g. image width/height).
           additionalProperties: true
         createdAt:
+          description: When the file was uploaded.
           type: string
           format: date-time
           maxLength: 30
@@ -5911,15 +6012,19 @@ components:
       required: [channelId, messageId, pinnedBy, pinnedAt]
       properties:
         channelId:
+          description: ID of the channel.
           type: string
           maxLength: 40
         messageId:
+          description: ID of the pinned message.
           type: string
           maxLength: 40
         pinnedBy:
+          description: ID of the user who pinned it.
           type: string
           maxLength: 40
         pinnedAt:
+          description: When it was pinned.
           type: string
           format: date-time
           maxLength: 30
@@ -5930,27 +6035,35 @@ components:
       required: [id, username, displayName, role, isBot, createdAt]
       properties:
         id:
+          description: Prefixed user ID.
           type: string
           maxLength: 40
         username:
+          description: Unique handle, shown as @username.
           type: string
           maxLength: 100
         displayName:
+          description: Name shown in messages and member lists.
           type: string
           maxLength: 200
         email:
+          description: Email address, when Burst has one.
           type: string
           maxLength: 255
         role:
+          description: Instance role, which sets what the account may do across the instance.
           type: string
           enum: [admin, integrator, moderator, member, guest]
         isBot:
+          description: Whether the account is a bot.
           type: boolean
         deactivatedAt:
+          description: When the account was deactivated. Absent for an active account.
           type: string
           format: date-time
           maxLength: 30
         createdAt:
+          description: When the account was created.
           type: string
           format: date-time
           maxLength: 30
@@ -5961,11 +6074,13 @@ components:
       required: [items]
       properties:
         items:
+          description: The accounts in this page.
           type: array
           maxItems: 200
           items:
             $ref: "#/components/schemas/AdminUser"
         cursor:
+          description: Cursor for the next page, absent if no more results.
           type: string
           maxLength: 40
 
@@ -5975,11 +6090,13 @@ components:
       required: [items]
       properties:
         items:
+          description: The channels in this page.
           type: array
           maxItems: 200
           items:
             $ref: "#/components/schemas/Channel"
         cursor:
+          description: Cursor for the next page, absent if no more results.
           type: string
           maxLength: 40
 
@@ -5989,24 +6106,31 @@ components:
       required: [id, action, targetType, targetId, createdAt]
       properties:
         id:
+          description: ID of the entry.
           type: string
           maxLength: 40
         userId:
+          description: ID of the account that acted.
           type: string
           maxLength: 40
         action:
+          description: What was done, as `<target>.<verb>`, such as `channel.created`.
           type: string
           maxLength: 100
         targetType:
+          description: Kind of object acted on, such as `channel` or `user`.
           type: string
           maxLength: 50
         targetId:
+          description: ID of the object acted on.
           type: string
           maxLength: 40
         metadata:
+          description: Details of the action, which depend on the action.
           type: object
           additionalProperties: true
         createdAt:
+          description: When the action happened.
           type: string
           format: date-time
           maxLength: 30
@@ -6022,14 +6146,17 @@ components:
       required: [id, botId, name, prefix, createdAt]
       properties:
         id:
+          description: Prefixed key ID.
           type: string
           pattern: "^key_[0-9a-f-]{36}$"
           maxLength: 40
         botId:
+          description: ID of the bot the key authenticates as.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
         name:
+          description: What the key is for.
           type: string
           pattern: "^.+$"
           maxLength: 64
@@ -6039,10 +6166,12 @@ components:
           maxLength: 14
           description: The key's first characters, to tell it from the bot's other keys.
         createdAt:
+          description: When the key was issued.
           type: string
           format: date-time
           maxLength: 40
         expiresAt:
+          description: When the key stops authenticating. Null for a key that lasts until revoked.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
@@ -6058,30 +6187,37 @@ components:
       required: [id, botId, name, prefix, createdAt, secret]
       properties:
         id:
+          description: Prefixed key ID.
           type: string
           pattern: "^key_[0-9a-f-]{36}$"
           maxLength: 40
         botId:
+          description: ID of the bot the key authenticates as.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
         name:
+          description: What the key is for.
           type: string
           pattern: "^.+$"
           maxLength: 64
         prefix:
+          description: The key's first characters, to tell it from the bot's other keys.
           type: string
           pattern: "^burst_[0-9a-f]{8}$"
           maxLength: 14
         createdAt:
+          description: When the key was issued.
           type: string
           format: date-time
           maxLength: 40
         expiresAt:
+          description: When the key stops authenticating. Null for a key that lasts until revoked.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
         lastUsedAt:
+          description: Null for a new key.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
@@ -6092,16 +6228,19 @@ components:
           description: "The key. Send it as `Authorization: Bearer <secret>`."
 
     ApiKeyList:
+      description: A bot's API keys that are not revoked.
       type: object
       required: [items]
       properties:
         items:
+          description: The keys, newest first.
           type: array
           maxItems: 1000
           items:
             $ref: "#/components/schemas/ApiKey"
 
     CreateApiKeyRequest:
+      description: A name for the new key and, optionally, when it expires.
       type: object
       required: [name]
       properties:
@@ -6122,11 +6261,13 @@ components:
       required: [items]
       properties:
         items:
+          description: The entries in this page, newest first.
           type: array
           maxItems: 200
           items:
             $ref: "#/components/schemas/AuditLogEntry"
         cursor:
+          description: Cursor for the next page, absent if no more results.
           type: string
           maxLength: 40
 
@@ -6145,21 +6286,25 @@ components:
         - createdAt
       properties:
         id:
+          description: Prefixed webhook ID.
           type: string
           pattern: "^wh_[0-9a-f-]{36}$"
           maxLength: 39
           example: "wh_0193a5e0-7c1a-7000-8000-000000000200"
         channelId:
+          description: ID of the channel the webhook belongs to.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 39
         kind:
+          description: "`incoming` webhooks post messages to the channel; `outgoing` ones send the channel's messages to url."
           type: string
           enum:
             - incoming
             - outgoing
           example: "incoming"
         name:
+          description: Name of the webhook.
           type: string
           maxLength: 128
           example: "CI Notifications"
@@ -6169,13 +6314,16 @@ components:
           maxLength: 2048
           description: Target URL for outgoing webhooks.
         isActive:
+          description: An inactive webhook neither accepts nor sends messages.
           type: boolean
           example: true
         createdBy:
+          description: ID of the user who created the webhook.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
         createdAt:
+          description: When the webhook was created.
           type: string
           format: date-time
           maxLength: 30
@@ -6187,11 +6335,13 @@ components:
         - items
       properties:
         items:
+          description: The webhooks in this page.
           type: array
           maxItems: 200
           items:
             $ref: "#/components/schemas/Webhook"
         cursor:
+          description: Cursor for the next page, absent if no more results.
           type: string
           maxLength: 39
           pattern: "^wh_[0-9a-f-]{36}$"
@@ -6204,11 +6354,13 @@ components:
         - name
       properties:
         kind:
+          description: "`incoming` to post messages to the channel; `outgoing` to send the channel's messages to url."
           type: string
           enum:
             - incoming
             - outgoing
         name:
+          description: Name of the webhook.
           type: string
           minLength: 1
           maxLength: 128
@@ -6244,14 +6396,17 @@ components:
       description: Partial update for a webhook.
       properties:
         name:
+          description: New name.
           type: string
           minLength: 1
           maxLength: 128
         url:
+          description: New destination of an outgoing webhook.
           type: string
           format: uri
           maxLength: 2048
         isActive:
+          description: "`false` suspends the webhook; `true` resumes it."
           type: boolean
 
     IncomingWebhookPayload:
@@ -6276,12 +6431,14 @@ components:
         - displayName
       properties:
         username:
+          description: "Unique handle: lowercase letters, digits, underscores and hyphens."
           type: string
-          pattern: "^[a-zA-Z0-9_-]+$"
+          pattern: "^[a-z0-9_-]+$"
           minLength: 1
           maxLength: 64
           example: "ci-bot"
         displayName:
+          description: Name shown in messages and member lists.
           type: string
           minLength: 1
           maxLength: 128
@@ -6292,6 +6449,7 @@ components:
       description: Partial update for a bot user.
       properties:
         displayName:
+          description: New display name.
           type: string
           minLength: 1
           maxLength: 128
@@ -6303,6 +6461,7 @@ components:
         - items
       properties:
         items:
+          description: Every bot account, deactivated ones included, newest first.
           type: array
           maxItems: 200
           items:

@@ -83,6 +83,9 @@ func TestVendoredSpec(t *testing.T) {
 	expectAttr(t, ch, "kind", descriptor.Attribute{Mode: descriptor.Optional, InCreate: true, ForceNew: true, Default: "public"})
 	expectAttr(t, ch, "is_archived", descriptor.Attribute{Mode: descriptor.Optional, InUpdate: true})
 	expectAttr(t, ch, "updated_at", descriptor.Attribute{Mode: descriptor.Computed, Volatile: true})
+	if k := ch.Attribute("kind"); !strings.Contains(k.Description, "only by being added") || !strings.Contains(k.ReadDescription, "group_dm") {
+		t.Errorf("channel.kind: the request's description is for setting it, the response's for reading it: %q / %q", k.Description, k.ReadDescription)
+	}
 	if ch.Attribute("unread_count") != nil {
 		t.Error("channel: unread_count is ignored but generated")
 	}
@@ -129,7 +132,7 @@ func TestVendoredSpec(t *testing.T) {
 
 	bot := rs["bot"]
 	if a := bot.Attribute("username"); a == nil || a.Pattern != "^[a-z0-9_-]+$" {
-		t.Errorf("bot: username pattern should come from the overlay: %+v", a)
+		t.Errorf("bot: username should take the spec's lowercase pattern: %+v", a)
 	}
 
 	u := rs["user"]
@@ -240,6 +243,12 @@ func TestErrors(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, c.wantErr)
 			}
 		})
+	}
+
+	// A pattern in the overlay replaces the spec's.
+	patterned := &overlay{Resources: map[string]resourceSettings{"thing": {Description: "A thing.", Patterns: map[string]string{"name": "^[a-z]+$"}}}}
+	if _, rs, err := extract(mini(readOp, "", ""), patterned); err != nil || rs[0].Attribute("name").Pattern != "^[a-z]+$" {
+		t.Fatalf("patterns: %v", err)
 	}
 
 	// The same spec with the unsupported field ignored generates.

@@ -24,16 +24,16 @@ data "burst_channel" "general" {
 ### Optional
 
 - `id` (String) The ID of the channel.
-- `name` (String)
+- `name` (String) Display name of a public or private channel.
 - `slug` (String) URL-friendly channel identifier.
 
 ### Read-Only
 
-- `created_at` (String)
-- `created_by` (String)
-- `description` (String)
-- `is_archived` (Boolean)
-- `is_readonly` (Boolean)
-- `kind` (String)
-- `topic` (String)
-- `updated_at` (String)
+- `created_at` (String) When the channel was created.
+- `created_by` (String) ID of the user who created the channel.
+- `description` (String) Longer text about the channel's purpose.
+- `is_archived` (Boolean) Whether the channel is archived. An archived channel is read-only.
+- `is_readonly` (Boolean) A read-only channel takes no new messages. Archiving a channel makes it read-only; unarchiving it lifts that.
+- `kind` (String) `public` and `private` channels have a name; `dm` and `group_dm` are direct conversations.
+- `topic` (String) Short line shown in the channel header.
+- `updated_at` (String) When the channel was last changed.

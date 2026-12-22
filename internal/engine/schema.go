@@ -39,8 +39,11 @@ func idDescription(r *descriptor.Resource) string {
 // the provider's documentation needs: accepted values, default, replacement.
 func attrDescription(r *descriptor.Resource, a *descriptor.Attribute, resource bool) string {
 	parts := []string{}
-	if a.Description != "" {
-		d := a.Description
+	d := a.Description
+	if !resource && a.ReadDescription != "" {
+		d = a.ReadDescription
+	}
+	if d != "" {
 		if !strings.HasSuffix(d, ".") {
 			d += "."
 		}

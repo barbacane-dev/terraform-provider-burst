@@ -31,24 +31,24 @@ resource "burst_channel" "incidents" {
 
 ### Required
 
-- `name` (String)
+- `name` (String) Display name.
 
 ### Optional
 
 - `delete_on_destroy` (Boolean) Delete the channel and its messages on destroy, instead of archiving it. Defaults to `false`.
-- `description` (String)
-- `is_archived` (Boolean)
-- `kind` (String) One of `public`, `private`. Defaults to `public`. Changing it replaces the channel.
-- `slug` (String) URL-friendly channel identifier. Changing it replaces the channel.
-- `topic` (String)
+- `description` (String) Longer text about the channel's purpose.
+- `is_archived` (Boolean) `true` archives the channel; `false` restores it.
+- `kind` (String) `public` channels can be joined by anyone; `private` ones only by being added. One of `public`, `private`. Defaults to `public`. Changing it replaces the channel.
+- `slug` (String) URL-friendly identifier, unique across channels. Derived from the name when absent. Changing it replaces the channel.
+- `topic` (String) Short line shown in the channel header.
 
 ### Read-Only
 
-- `created_at` (String)
-- `created_by` (String)
+- `created_at` (String) When the channel was created.
+- `created_by` (String) ID of the user who created the channel.
 - `id` (String) The ID of the channel.
-- `is_readonly` (Boolean)
-- `updated_at` (String)
+- `is_readonly` (Boolean) A read-only channel takes no new messages. Archiving a channel makes it read-only; unarchiving it lifts that.
+- `updated_at` (String) When the channel was last changed.
 
 ## Import
 

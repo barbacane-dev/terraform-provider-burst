@@ -47,9 +47,6 @@ resources:
     description: >-
       A bot account. Destroying it deactivates it. Give it a role with
       burst_user_role and credentials with burst_api_key.
-    patterns:
-      # Burst lowercases the username it is given.
-      username: "^[a-z0-9_-]+$"
     volatile: [role, deactivatedAt]
 
   api_key:

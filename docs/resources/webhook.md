@@ -38,19 +38,19 @@ output "ci_webhook_token" {
 
 ### Required
 
-- `channel_id` (String) Channel ID (prefixed with ch_ or raw UUID). Changing it replaces the webhook.
-- `kind` (String) One of `incoming`, `outgoing`. Changing it replaces the webhook.
-- `name` (String)
+- `channel_id` (String) ID of the channel the webhook belongs to. Changing it replaces the webhook.
+- `kind` (String) `incoming` to post messages to the channel; `outgoing` to send the channel's messages to url. One of `incoming`, `outgoing`. Changing it replaces the webhook.
+- `name` (String) Name of the webhook.
 
 ### Optional
 
-- `is_active` (Boolean)
-- `url` (String) Target URL for outgoing webhooks.
+- `is_active` (Boolean) `false` suspends the webhook; `true` resumes it.
+- `url` (String) Required for outgoing webhooks.
 
 ### Read-Only
 
-- `created_at` (String)
-- `created_by` (String)
+- `created_at` (String) When the webhook was created.
+- `created_by` (String) ID of the user who created the webhook.
 - `id` (String) The ID of the webhook.
 - `token` (String, Sensitive) Plaintext token for authentication (shown once). Returned once, when the object is created.
 

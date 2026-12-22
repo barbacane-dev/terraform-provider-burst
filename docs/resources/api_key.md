@@ -35,7 +35,7 @@ output "deploy_api_key" {
 
 ### Required
 
-- `bot_id` (String) Bot user ID. Changing it replaces the api key.
+- `bot_id` (String) ID of the bot the key authenticates as. Changing it replaces the api key.
 - `name` (String) What the key is for, such as `opentofu-production`. Changing it replaces the api key.
 
 ### Optional
@@ -44,7 +44,7 @@ output "deploy_api_key" {
 
 ### Read-Only
 
-- `created_at` (String)
+- `created_at` (String) When the key was issued.
 - `id` (String) The ID of the api key.
 - `last_used_at` (String) Updated at most once a minute.
 - `prefix` (String) The key's first characters, to tell it from the bot's other keys.

@@ -25,11 +25,11 @@ resource "burst_custom_emoji" "shipit" {
 ### Required
 
 - `image_file` (String) Path of the image: PNG, GIF, WebP or SVG, at most 256 KiB.
-- `shortcode` (String) Shortcode used to insert the emoji (e.g. "party_parrot"). Changing it replaces the custom emoji.
+- `shortcode` (String) Shortcode for the emoji (e.g. "party_parrot"). Changing it replaces the custom emoji.
 
 ### Read-Only
 
-- `created_at` (String)
+- `created_at` (String) When the emoji was uploaded.
 - `created_by` (String) User ID of the emoji creator.
 - `id` (String) The ID of the custom emoji.
 - `image_sha256` (String) SHA-256 of the image file's content. A change replaces the emoji.
