@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: golangci/golangci-lint-action@v10
+        with:
+          version: v2.16.0
+
+  # Unit tests, and the engine tests that drive OpenTofu against a fake API.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false
+      - run: make test
+
+  # The client, the descriptors and the docs match the spec and the code.
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+      - run: make check-generate
+
+  # Every resource against a Burst built from the commit api/BURST_REF names,
+  # with OpenTofu and with Terraform.
+  acceptance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read the Burst commit
+        id: burst
+        run: echo "ref=$(cat api/BURST_REF)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: barbacane-dev/burst
+          ref: ${{ steps.burst.outputs.ref }}
+          path: burst-src
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: burst-src
+      - name: Build Burst
+        working-directory: burst-src
+        env:
+          SQLX_OFFLINE: "true"
+        run: cargo build --locked -p burst --bin burst
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: opentofu/setup-opentofu@v2
+        with:
+          tofu_wrapper: false
+      - name: Start Burst, Postgres and the mock identity provider
+        run: make testenv-up BURST_BIN="$GITHUB_WORKSPACE/burst-src/target/debug/burst"
+      - name: Acceptance tests (OpenTofu)
+        run: make testacc
+      - name: Acceptance tests (Terraform)
+        run: make testacc-terraform
+      - name: Burst log
+        if: failure()
+        run: cat testenv/.state/burst.log

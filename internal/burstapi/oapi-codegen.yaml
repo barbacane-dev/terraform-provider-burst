@@ -1,0 +1,13 @@
+# The typed client of the operations the hand-written parts of the provider
+# call. The generic engine reaches the rest through the descriptors.
+package: burstapi
+output: client.gen.go
+generate:
+  models: true
+  client: true
+output-options:
+  include-operation-ids:
+    - getVersion
+    - getAdminUser
+    - updateAdminUser
+    - createCustomEmoji
