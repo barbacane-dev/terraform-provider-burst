@@ -1,0 +1,68 @@
+# What the provider needs to know about the resources the spec marks with
+# x-burst-resource, beyond what the spec says. tools/burstgen reads this file
+# with burst-api.yaml; a field named here that the spec lacks fails generation.
+#
+# Per resource:
+#   description  Terraform documentation of the resource (required for every
+#                resource and data source the provider serves).
+#   data_source  Serve a data source; lookup lists the attributes it finds the
+#                object by, besides id.
+#   ignore       API fields left out of the schema.
+#   sensitive    Attributes hidden in plans and logs.
+#   volatile     Computed attributes Burst changes without a configuration
+#                change; they are read again after every update.
+#   patterns     Validation patterns that replace the spec's, by attribute.
+#   hooks        Part of the lifecycle is written by hand in internal/resources.
+
+resources:
+  channel:
+    description: >-
+      A public or private channel. Destroying it archives it, unless
+      delete_on_destroy is true. The provider manages channels through the
+      admin API and does not join them.
+    data_source:
+      description: Looks up a channel by ID, slug or name.
+      lookup: [slug, name]
+    ignore: [unreadCount]
+    volatile: [updatedAt]
+    hooks: true
+
+  channel_member:
+    description: >-
+      A user's membership of a channel and their role in it. A membership
+      granted by a group binding cannot be managed here: manage the binding.
+
+  channel_group_binding:
+    description: >-
+      Grants membership of a channel to every user in an identity provider
+      group. Burst applies it at each sign-in and when the binding changes.
+
+  webhook:
+    description: >-
+      An incoming or outgoing webhook of a channel. The token of an incoming
+      webhook is returned once, when the webhook is created.
+    sensitive: [token]
+
+  bot:
+    description: >-
+      A bot account. Destroying it deactivates it. Give it a role with
+      burst_user_role and credentials with burst_api_key.
+    volatile: [role, deactivatedAt]
+
+  api_key:
+    description: >-
+      An API key of a bot. The secret is returned once, when the key is
+      created, and kept in state. Destroying the key revokes it.
+    sensitive: [secret]
+    volatile: [lastUsedAt]
+
+  custom_emoji:
+    description: >-
+      A custom emoji, uploaded from an image file. Changing the file's
+      content replaces the emoji.
+    hooks: true
+
+  user:
+    data_source:
+      description: Looks up a user or bot by ID, username or email.
+      lookup: [username, email]

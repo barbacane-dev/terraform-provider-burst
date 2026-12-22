@@ -1,0 +1,26 @@
+version: 2
+
+# Each ecosystem groups its minor and patch updates into one weekly pull
+# request; a major update comes on its own, since it may need changes.
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      go-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker-compose
+    directory: /testenv
+    schedule:
+      interval: weekly
