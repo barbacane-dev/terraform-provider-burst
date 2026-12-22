@@ -1,0 +1,8 @@
+/terraform-provider-burst
+/dist/
+/testenv/.env
+/testenv/.state/
+*.tfstate
+*.tfstate.backup
+.terraform/
+.terraform.lock.hcl
