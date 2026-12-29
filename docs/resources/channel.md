@@ -36,11 +36,11 @@ resource "burst_channel" "incidents" {
 ### Optional
 
 - `delete_on_destroy` (Boolean) Delete the channel and its messages on destroy, instead of archiving it. Defaults to `false`.
-- `description` (String) Longer text about the channel's purpose.
+- `description` (String) What the new channel is for, at more length than the topic.
 - `is_archived` (Boolean) `true` archives the channel; `false` restores it.
 - `kind` (String) `public` channels can be joined by anyone; `private` ones only by being added. One of `public`, `private`. Defaults to `public`. Changing it replaces the channel.
 - `slug` (String) URL-friendly identifier, unique across channels. Derived from the name when absent. Changing it replaces the channel.
-- `topic` (String) Short line shown in the channel header.
+- `topic` (String) Topic of the new channel, shown in its header.
 
 ### Read-Only
 

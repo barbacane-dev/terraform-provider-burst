@@ -24,16 +24,16 @@ resource "burst_bot" "deploy" {
 
 ### Required
 
-- `display_name` (String) Name shown in messages and member lists.
+- `display_name` (String) The bot's name in messages and member lists.
 - `username` (String) Unique handle: lowercase letters, digits, underscores and hyphens. Changing it replaces the bot.
 
 ### Read-Only
 
-- `created_at` (String) When the account was created.
+- `created_at` (String) When the account was created in Burst.
 - `deactivated_at` (String) When the account was deactivated. Absent for an active account.
-- `email` (String) Email address, when Burst has one.
+- `email` (String) The account's email address, when Burst has one.
 - `id` (String) The ID of the bot.
-- `is_bot` (Boolean) Whether the account is a bot.
+- `is_bot` (Boolean) Whether the account belongs to a bot.
 - `role` (String) Instance role, which sets what the account may do across the instance.
 
 ## Import
