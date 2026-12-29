@@ -11,3 +11,10 @@ output-options:
     - getAdminUser
     - updateAdminUser
     - createCustomEmoji
+  # Burst returns the email its identity provider sent, unchecked: read it as
+  # a string, so an address Go's net/mail refuses does not fail the decode.
+  type-mapping:
+    string:
+      formats:
+        email:
+          type: string

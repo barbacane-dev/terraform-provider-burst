@@ -23,14 +23,14 @@ data "burst_user" "alice" {
 
 ### Optional
 
-- `email` (String) Email address, when Burst has one.
+- `email` (String) The account's email address, when Burst has one.
 - `id` (String) The ID of the user.
-- `username` (String) Unique handle, shown as @username.
+- `username` (String) The account's unique handle, shown as @username.
 
 ### Read-Only
 
-- `created_at` (String) When the account was created.
+- `created_at` (String) When the account was created in Burst.
 - `deactivated_at` (String) When the account was deactivated. Absent for an active account.
-- `display_name` (String) Name shown in messages and member lists.
-- `is_bot` (Boolean) Whether the account is a bot.
+- `display_name` (String) The account's name in messages and member lists.
+- `is_bot` (Boolean) Whether the account belongs to a bot.
 - `role` (String) Instance role, which sets what the account may do across the instance.

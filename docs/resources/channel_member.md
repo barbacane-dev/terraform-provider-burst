@@ -30,7 +30,7 @@ resource "burst_channel_member" "alice" {
 ### Required
 
 - `channel_id` (String) Channel ID (prefixed with ch_ or raw UUID). Changing it replaces the channel member.
-- `user_id` (String) ID of the user to add. Changing it replaces the channel member.
+- `user_id` (String) ID of the user an admin adds to the channel. Changing it replaces the channel member.
 
 ### Optional
 

@@ -19,6 +19,14 @@ servers:
 # ── Barbacane gateway configuration ──
 
 x-barbacane-middlewares:
+  # First in the chain, so its response step covers the answers of the
+  # middlewares after it (a 401, a 429) as well as Burst's.
+  - name: response-transformer
+    config:
+      headers:
+        set:
+          Referrer-Policy: strict-origin-when-cross-origin
+          Permissions-Policy: camera=(), microphone=(), geolocation=()
   - name: oidc-auth
     config:
       issuer_url: "env://BURST_OIDC_ISSUER_URL"
@@ -105,11 +113,15 @@ paths:
       responses:
         "101":
           description: Switching Protocols — WebSocket upgrade successful
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
         "429":
           $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/users:
     get:
       operationId: listUsers
@@ -129,9 +141,9 @@ paths:
           description: Pagination cursor (opaque token from previous response)
           schema:
             type: string
-            pattern: "^ch_[0-9a-f-]{36}$"
-            maxLength: 39
-            example: "ch_0193a5e0-7c1a-7000-8000-000000000001"
+            pattern: "^usr_[0-9a-f-]{36}$"
+            maxLength: 40
+            example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         - name: limit
           in: query
           description: Number of results per page
@@ -248,10 +260,21 @@ paths:
       responses:
         "200":
           description: Updated user profile
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -464,15 +487,7 @@ paths:
         config:
           url: "env://BURST_UPSTREAM_URL"
       parameters:
-        - name: userId
-          in: path
-          required: true
-          description: User ID (prefixed with usr_ or raw UUID)
-          schema:
-            type: string
-            pattern: "^(usr_)?[0-9a-f-]{36}$"
-            maxLength: 40
-            example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+        - $ref: "#/components/parameters/UserId"
       responses:
         "200":
           description: User profile
@@ -581,19 +596,12 @@ paths:
             default: "false"
         - name: cursor
           in: query
-          description: Pagination cursor (opaque token from previous response)
+          description: Cursor from the previous page of channels.
           schema:
             type: string
             pattern: "^ch_[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Number of results per page
-          schema:
-            type: string
-            maxLength: 3
-            pattern: "^[1-9][0-9]{0,2}$"
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Paginated channel list
@@ -619,10 +627,27 @@ paths:
                     maxItems: 200
                     items:
                       $ref: "#/components/schemas/Channel"
+                    example:
+                      - id: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+                        kind: "public"
+                        name: "engineering"
+                        slug: "engineering"
+                        topic: "Engineering discussions"
+                        description: "Main channel for the engineering team"
+                        createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+                        isArchived: false
+                        isReadonly: false
+                        createdAt: "2026-03-06T10:00:00Z"
+                        updatedAt: "2026-03-06T10:00:00Z"
+                        unreadCount: 3
                   cursor:
                     type: string
+                    pattern: "^ch_[0-9a-f-]{36}$"
                     maxLength: 40
-                    description: Cursor for next page, absent if no more results.
+                    description: Cursor for the next page of channels, absent on the last page.
+                    example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
@@ -892,6 +917,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChannelMemberList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -993,6 +1020,8 @@ paths:
               $ref: "#/components/headers/X-RateLimit-Reset"
             X-RateLimit-Policy:
               $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "409":
@@ -1125,7 +1154,7 @@ paths:
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
-          description: The membership comes from a group binding
+          description: The member's role comes from a group binding
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -1171,6 +1200,8 @@ paths:
               $ref: "#/components/headers/X-RateLimit-Reset"
             X-RateLimit-Policy:
               $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1204,14 +1235,7 @@ paths:
             type: string
             pattern: "^msg_[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Number of results per page
-          schema:
-            type: string
-            maxLength: 3
-            pattern: "^[1-9][0-9]{0,2}$"
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Paginated message list
@@ -1228,6 +1252,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1286,6 +1312,23 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/NotChannelMember"
+        "413":
+          description: >-
+            A file exceeds the server's maximum file size, or the request
+            exceeds its read limit
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
         "429":
           $ref: "#/components/responses/RateLimited"
         "500":
@@ -1323,6 +1366,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1410,6 +1455,8 @@ paths:
               $ref: "#/components/headers/X-RateLimit-Reset"
             X-RateLimit-Policy:
               $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1444,14 +1491,7 @@ paths:
             type: string
             pattern: "^msg_[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Number of results per page
-          schema:
-            type: string
-            maxLength: 3
-            pattern: "^[1-9][0-9]{0,2}$"
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Paginated thread reply list
@@ -1468,6 +1508,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1495,16 +1537,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/ChannelId"
         - $ref: "#/components/parameters/MessageId"
-        - name: emoji
-          in: path
-          required: true
-          description: Emoji character or shortcode
-          schema:
-            type: string
-            pattern: "^.+$"
-            minLength: 1
-            maxLength: 64
-            example: "👍"
+        - $ref: "#/components/parameters/ReactionEmoji"
       responses:
         "204":
           description: Reaction added
@@ -1517,6 +1550,8 @@ paths:
               $ref: "#/components/headers/X-RateLimit-Reset"
             X-RateLimit-Policy:
               $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1542,16 +1577,7 @@ paths:
       parameters:
         - $ref: "#/components/parameters/ChannelId"
         - $ref: "#/components/parameters/MessageId"
-        - name: emoji
-          in: path
-          required: true
-          description: Emoji character or shortcode
-          schema:
-            type: string
-            pattern: "^.+$"
-            minLength: 1
-            maxLength: 64
-            example: "👍"
+        - $ref: "#/components/parameters/ReactionEmoji"
       responses:
         "204":
           description: Reaction removed
@@ -1564,6 +1590,8 @@ paths:
               $ref: "#/components/headers/X-RateLimit-Reset"
             X-RateLimit-Policy:
               $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1615,6 +1643,7 @@ paths:
           description: Search query (supports quoted phrases and -exclude)
           schema:
             type: string
+            pattern: "^[\\s\\S]*\\S[\\s\\S]*$"
             minLength: 1
             maxLength: 200
             example: "deploy fix"
@@ -1667,14 +1696,7 @@ paths:
             type: string
             pattern: "^[0-9.]+_[0-9a-f-]{36}$"
             maxLength: 64
-        - name: limit
-          in: query
-          description: Number of results per page
-          schema:
-            type: string
-            maxLength: 3
-            pattern: "^[1-9][0-9]{0,2}$"
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Search results
@@ -1730,6 +1752,15 @@ paths:
       responses:
         "200":
           description: Paginated list of custom emojis
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -1742,14 +1773,24 @@ paths:
                     maxItems: 1000
                     items:
                       $ref: "#/components/schemas/CustomEmoji"
+                    example:
+                      - id: "0193a5e0-7c1a-7000-8000-000000000600"
+                        shortcode: "party_parrot"
+                        imageUrl: "/api/emojis/0193a5e0-7c1a-7000-8000-000000000600/image"
+                        createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+                        createdAt: "2026-03-06T10:00:00Z"
                   cursor:
                     description: "Always null: the list is not paginated."
                     type: ["string", "null"]
+                    pattern: "^[0-9a-f-]{36}$"
                     maxLength: 40
+                    example: "0193a5e0-7c1a-7000-8000-000000000600"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/emojis/{emojiId}/image:
     get:
@@ -1781,34 +1822,48 @@ paths:
             window: 60
             partition_key: "context:auth.sub"
       parameters:
-        - name: emojiId
-          in: path
-          required: true
-          description: Custom emoji ID (UUID)
-          schema:
-            type: string
-            pattern: "^[0-9a-f-]{36}$"
-            maxLength: 36
-            example: "0193a5e0-7c1a-7000-8000-000000000300"
+        - $ref: "#/components/parameters/EmojiId"
       responses:
         "200":
           description: The emoji image
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             image/*:
               schema:
                 type: string
                 format: binary
                 maxLength: 262144
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: No custom emoji has this ID
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "500":
+          $ref: "#/components/responses/InternalError"
 
   /api/attachments/{attachmentId}:
     get:
@@ -1852,16 +1907,36 @@ paths:
       responses:
         "200":
           description: File content
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/octet-stream:
               schema:
                 type: string
                 format: binary
                 maxLength: 10485760
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "404":
           description: Attachment not found or caller is not a channel member
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -1892,12 +1967,32 @@ paths:
       responses:
         "204":
           description: Message pinned
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           description: Channel or message not found
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -1924,12 +2019,32 @@ paths:
       responses:
         "204":
           description: Message unpinned
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
         "404":
           description: Pin not found
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -1957,10 +2072,21 @@ paths:
       responses:
         "200":
           description: List of pinned messages
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/MessageList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -1991,14 +2117,34 @@ paths:
       responses:
         "200":
           description: Channel archived
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Channel"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           description: Forbidden — not admin or channel owner
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -2026,10 +2172,21 @@ paths:
       responses:
         "200":
           description: Channel unarchived
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Channel"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2064,16 +2221,29 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 notify:
                   type: string
                   enum: [all, mentions, nothing]
                   description: Notification level for this channel
+                  example: "mentions"
               required:
                 - notify
       responses:
         "204":
           description: Preference updated
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "500":
@@ -2109,29 +2279,43 @@ paths:
       parameters:
         - name: cursor
           in: query
-          description: Opaque pagination cursor returned by a previous request.
+          description: Cursor from the previous page of accounts.
           schema:
             type: string
             pattern: "^usr_[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Maximum number of items to return per page.
-          schema:
-            type: string
-            maxLength: 3
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Paginated admin user list
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminUserList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
           description: Forbidden — admin role required
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -2165,13 +2349,7 @@ paths:
             allow:
               - admin
       parameters:
-        - name: userId
-          in: path
-          required: true
-          description: The user's unique identifier.
-          schema:
-            type: string
-            maxLength: 40
+        - $ref: "#/components/parameters/UserId"
       responses:
         "200":
           description: The user
@@ -2222,13 +2400,7 @@ paths:
             allow:
               - admin
       parameters:
-        - name: userId
-          in: path
-          required: true
-          description: The user's unique identifier.
-          schema:
-            type: string
-            maxLength: 40
+        - $ref: "#/components/parameters/UserId"
       requestBody:
         required: true
         description: The role to give, or the account to deactivate or reactivate.
@@ -2237,21 +2409,35 @@ paths:
             schema:
               type: object
               minProperties: 1
+              additionalProperties: false
               properties:
                 role:
                   description: Instance role to give the account.
                   type: string
                   enum: [admin, integrator, moderator, member, guest]
+                  example: "moderator"
                 deactivated:
                   description: "`true` deactivates the account; `false` reactivates it."
                   type: boolean
+                  example: true
       responses:
         "200":
           description: Updated user
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminUser"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2288,25 +2474,30 @@ paths:
       parameters:
         - name: cursor
           in: query
-          description: Opaque pagination cursor returned by a previous request.
+          description: Cursor from the previous page of all channels.
           schema:
             type: string
             pattern: "^ch_[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Maximum number of items to return per page.
-          schema:
-            type: string
-            maxLength: 3
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Paginated channel list
+          description: Every channel, public and private, one page at a time
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AdminChannelList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2347,7 +2538,7 @@ paths:
               $ref: "#/components/schemas/CreateChannelRequest"
       responses:
         "201":
-          description: Channel created
+          description: The created channel
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -2368,7 +2559,7 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "409":
-          description: Channel slug already exists
+          description: A channel already has this slug
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -2474,32 +2665,48 @@ paths:
           application/json:
             schema:
               type: object
+              additionalProperties: false
               properties:
                 isArchived:
                   description: "`true` archives the channel; `false` restores it."
                   type: boolean
+                  example: true
                 name:
                   description: New display name.
                   type: string
                   pattern: "^.+$"
                   maxLength: 128
+                  example: "Releases"
                 topic:
                   description: New topic. An empty string clears it.
                   type: string
                   pattern: "^[\\s\\S]*$"
                   maxLength: 512
+                  example: "Release coordination"
                 description:
                   description: New description. An empty string clears it.
                   type: string
                   pattern: "^[\\s\\S]*$"
                   maxLength: 2048
+                  example: "Where the team plans and ships releases."
       responses:
         "200":
           description: Updated channel
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Channel"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2537,6 +2744,17 @@ paths:
       responses:
         "204":
           description: Channel deleted
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -2700,17 +2918,10 @@ paths:
               - admin
       parameters:
         - $ref: "#/components/parameters/ChannelId"
-        - name: bindingId
-          in: path
-          required: true
-          description: Group binding ID.
-          schema:
-            type: string
-            pattern: "^(gb_)?[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BindingId"
       responses:
         "200":
-          description: The binding
+          description: The group binding
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -2760,14 +2971,7 @@ paths:
               - admin
       parameters:
         - $ref: "#/components/parameters/ChannelId"
-        - name: bindingId
-          in: path
-          required: true
-          description: Group binding ID.
-          schema:
-            type: string
-            pattern: "^(gb_)?[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BindingId"
       requestBody:
         required: true
         description: The binding's new channel role.
@@ -2777,7 +2981,7 @@ paths:
               $ref: "#/components/schemas/UpdateGroupBindingRequest"
       responses:
         "200":
-          description: The binding
+          description: The binding with its new role
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -2827,14 +3031,7 @@ paths:
               - admin
       parameters:
         - $ref: "#/components/parameters/ChannelId"
-        - name: bindingId
-          in: path
-          required: true
-          description: Group binding ID.
-          schema:
-            type: string
-            pattern: "^(gb_)?[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BindingId"
       responses:
         "204":
           description: Binding deleted
@@ -3068,14 +3265,14 @@ paths:
         - $ref: "#/components/parameters/UserId"
       requestBody:
         required: true
-        description: The member's new channel role.
+        description: The channel role to give the member.
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/UpdateChannelMemberRoleRequest"
       responses:
         "200":
-          description: The member
+          description: The member with the new role
           headers:
             X-RateLimit-Limit:
               $ref: "#/components/headers/X-RateLimit-Limit"
@@ -3205,14 +3402,7 @@ paths:
             allow:
               - admin
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
       responses:
         "200":
           description: The bot's keys
@@ -3265,14 +3455,7 @@ paths:
             allow:
               - admin
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
       requestBody:
         required: true
         description: The key's name and optional expiry.
@@ -3332,22 +3515,8 @@ paths:
             allow:
               - admin
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
-        - name: keyId
-          in: path
-          required: true
-          description: API key ID.
-          schema:
-            type: string
-            pattern: "^(key_)?[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
+        - $ref: "#/components/parameters/KeyId"
       responses:
         "200":
           description: The key
@@ -3398,22 +3567,8 @@ paths:
             allow:
               - admin
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
-        - name: keyId
-          in: path
-          required: true
-          description: API key ID.
-          schema:
-            type: string
-            pattern: "^(key_)?[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
+        - $ref: "#/components/parameters/KeyId"
       responses:
         "204":
           description: Key revoked
@@ -3462,31 +3617,37 @@ paths:
       parameters:
         - name: cursor
           in: query
-          description: Opaque pagination cursor returned by a previous request.
+          description: Cursor from the previous page of audit log entries.
           schema:
             type: string
             pattern: "^[0-9a-f-]{36}$"
             maxLength: 40
-        - name: limit
-          in: query
-          description: Maximum number of items to return per page.
-          schema:
-            type: string
-            maxLength: 3
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
         - name: targetType
           in: query
           description: Filter by target type (e.g. "user", "channel")
           schema:
             type: string
+            pattern: "^[a-z_]+$"
             maxLength: 50
       responses:
         "200":
           description: Paginated audit log
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuditLogList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3520,6 +3681,15 @@ paths:
       responses:
         "200":
           description: Exports
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3567,6 +3737,15 @@ paths:
       responses:
         "202":
           description: The export, pending
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3577,6 +3756,15 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: Another export is in progress
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -3612,17 +3800,19 @@ paths:
             allow:
               - admin
       parameters:
-        - name: exportId
-          in: path
-          required: true
-          description: Prefixed export ID.
-          schema:
-            type: string
-            pattern: "^exp_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/ExportId"
       responses:
         "200":
           description: The export
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3658,23 +3848,34 @@ paths:
             allow:
               - admin
       parameters:
-        - name: exportId
-          in: path
-          required: true
-          description: Prefixed export ID.
-          schema:
-            type: string
-            pattern: "^exp_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/ExportId"
       responses:
         "204":
           description: Deleted
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
         "400":
           $ref: "#/components/responses/MalformedRequest"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
           description: The export is still in progress
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -3711,17 +3912,19 @@ paths:
             allow:
               - admin
       parameters:
-        - name: exportId
-          in: path
-          required: true
-          description: Prefixed export ID.
-          schema:
-            type: string
-            pattern: "^exp_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/ExportId"
       responses:
         "200":
           description: The zip archive
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/zip:
               schema:
@@ -3734,6 +3937,15 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           description: The export is not complete
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -3773,7 +3985,16 @@ paths:
               - admin
       responses:
         "200":
-          description: Paginated list of custom emojis
+          description: Every custom emoji, for administration
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3781,15 +4002,23 @@ paths:
                 required: [items]
                 properties:
                   items:
-                    description: Every custom emoji.
+                    description: The custom emojis.
                     type: array
                     maxItems: 1000
                     items:
                       $ref: "#/components/schemas/CustomEmoji"
+                    example:
+                      - id: "0193a5e0-7c1a-7000-8000-000000000600"
+                        shortcode: "party_parrot"
+                        imageUrl: "/api/emojis/0193a5e0-7c1a-7000-8000-000000000600/image"
+                        createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+                        createdAt: "2026-03-06T10:00:00Z"
                   cursor:
-                    description: "Always null: the list is not paginated."
+                    description: "Always null: every emoji is on this page."
                     type: ["string", "null"]
+                    pattern: "^[0-9a-f-]{36}$"
                     maxLength: 40
+                    example: "0193a5e0-7c1a-7000-8000-000000000600"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3829,6 +4058,7 @@ paths:
             schema:
               type: object
               required: [shortcode, image]
+              additionalProperties: false
               properties:
                 shortcode:
                   type: string
@@ -3836,6 +4066,7 @@ paths:
                   maxLength: 32
                   pattern: "^[a-z0-9_]+$"
                   description: Shortcode for the emoji (e.g. "party_parrot").
+                  example: "party_parrot"
                 image:
                   type: string
                   format: binary
@@ -3844,12 +4075,30 @@ paths:
       responses:
         "201":
           description: Custom emoji created
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomEmoji"
         "400":
           description: Invalid shortcode or missing image
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3860,6 +4109,15 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "413":
           description: Image exceeds 256 KB size limit
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -3892,14 +4150,7 @@ paths:
             allow:
               - admin
       parameters:
-        - name: emojiId
-          in: path
-          required: true
-          description: Custom emoji ID
-          schema:
-            type: string
-            pattern: "^[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/EmojiId"
       responses:
         "200":
           description: The emoji
@@ -3950,16 +4201,21 @@ paths:
             allow:
               - admin
       parameters:
-        - name: emojiId
-          in: path
-          required: true
-          description: Custom emoji ID
-          schema:
-            type: string
-            maxLength: 40
+        - $ref: "#/components/parameters/EmojiId"
       responses:
         "204":
           description: Emoji deleted
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -3999,25 +4255,30 @@ paths:
         - $ref: "#/components/parameters/ChannelId"
         - name: cursor
           in: query
-          description: Opaque pagination cursor.
+          description: Cursor from the previous page of the channel's webhooks.
           schema:
             type: string
             pattern: "^wh_[0-9a-f-]{36}$"
             maxLength: 39
-        - name: limit
-          in: query
-          description: Maximum items per page.
-          schema:
-            type: string
-            maxLength: 3
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
           description: Paginated webhook list
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebhookList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4062,6 +4323,15 @@ paths:
       responses:
         "201":
           description: Webhook created (includes token shown only once)
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4105,10 +4375,21 @@ paths:
       responses:
         "200":
           description: Webhook details
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Webhook"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4145,7 +4426,7 @@ paths:
         - $ref: "#/components/parameters/WebhookId"
       requestBody:
         required: true
-        description: Fields to change. Fields left out keep their value.
+        description: Webhook fields to change; the others keep their value.
         content:
           application/json:
             schema:
@@ -4153,6 +4434,15 @@ paths:
       responses:
         "200":
           description: Webhook updated
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4196,6 +4486,17 @@ paths:
       responses:
         "204":
           description: Webhook deleted
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4232,6 +4533,15 @@ paths:
       responses:
         "200":
           description: New token (shown only once)
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4241,8 +4551,12 @@ paths:
                 properties:
                   token:
                     type: string
+                    pattern: "^[0-9a-f]{64}$"
                     maxLength: 64
                     description: New plaintext token.
+                    example: "9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4260,7 +4574,8 @@ paths:
       summary: Trigger an incoming webhook
       description: >-
         Posts a message to the channel associated with this incoming webhook.
-        Authenticates via the webhook's bearer token, not OIDC.
+        Authenticates via the webhook's bearer token, not OIDC. Each client
+        address may call it 60 times a minute.
       tags:
         - Webhooks
       security:
@@ -4269,7 +4584,15 @@ paths:
         name: http-upstream
         config:
           url: "env://BURST_UPSTREAM_URL"
-      x-barbacane-middlewares: []
+      x-barbacane-middlewares:
+        - name: oidc-auth
+          enabled: false
+        - name: rate-limit
+          config:
+            quota: 60
+            window: 60
+            policy_name: incoming-webhook
+            partition_key: client_ip
       parameters:
         - $ref: "#/components/parameters/WebhookId"
       requestBody:
@@ -4282,6 +4605,15 @@ paths:
       responses:
         "201":
           description: Message created
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4292,6 +4624,8 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -4317,25 +4651,30 @@ paths:
       parameters:
         - name: cursor
           in: query
-          description: Opaque pagination cursor.
+          description: Cursor from the previous page of all webhooks.
           schema:
             type: string
             pattern: "^wh_[0-9a-f-]{36}$"
             maxLength: 39
-        - name: limit
-          in: query
-          description: Maximum items per page.
-          schema:
-            type: string
-            maxLength: 3
-            default: "50"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Paginated webhook list
+          description: Webhooks of every channel, one page at a time
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/WebhookList"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -4372,6 +4711,15 @@ paths:
       responses:
         "200":
           description: List of bot users
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4391,8 +4739,8 @@ paths:
         operation: create
       summary: Create a bot user
       description: >-
-        Creates a new bot user account. Bot credentials are managed in the
-        Barbacane gateway (apikey-auth plugin), not in Burst.
+        Creates a new bot user account. The bot authenticates with API keys
+        Burst issues to it (`POST /api/admin/bots/{botId}/keys`).
       tags:
         - Bots
       security:
@@ -4417,6 +4765,15 @@ paths:
       responses:
         "201":
           description: Bot created
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4429,6 +4786,15 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "409":
           description: Username already taken
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/problem+json:
               schema:
@@ -4462,14 +4828,7 @@ paths:
               - admin
               - integrator
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
       responses:
         "200":
           description: The bot
@@ -4520,17 +4879,10 @@ paths:
               - admin
               - integrator
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
       requestBody:
         required: true
-        description: Fields to change. Fields left out keep their value.
+        description: Bot fields to change; the others keep their value.
         content:
           application/json:
             schema:
@@ -4538,6 +4890,15 @@ paths:
       responses:
         "200":
           description: Bot updated
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
           content:
             application/json:
               schema:
@@ -4576,17 +4937,19 @@ paths:
               - admin
               - integrator
       parameters:
-        - name: botId
-          in: path
-          required: true
-          description: Bot user ID.
-          schema:
-            type: string
-            pattern: "^usr_[0-9a-f-]{36}$"
-            maxLength: 40
+        - $ref: "#/components/parameters/BotId"
       responses:
         "204":
           description: Bot deactivated
+          headers:
+            X-RateLimit-Limit:
+              $ref: "#/components/headers/X-RateLimit-Limit"
+            X-RateLimit-Remaining:
+              $ref: "#/components/headers/X-RateLimit-Remaining"
+            X-RateLimit-Reset:
+              $ref: "#/components/headers/X-RateLimit-Reset"
+            X-RateLimit-Policy:
+              $ref: "#/components/headers/X-RateLimit-Policy"
         "400":
           $ref: "#/components/responses/MalformedRequest"
         "401":
@@ -4608,6 +4971,8 @@ paths:
       summary: Redirect root to SPA index
       tags:
         - Frontend
+      security:
+        - {}
       x-barbacane-dispatch:
         name: mock
         config:
@@ -4616,7 +4981,11 @@ paths:
           headers:
             Location: /index.html
           content_type: text/plain
-      x-barbacane-middlewares: []
+      x-barbacane-middlewares:
+        - name: oidc-auth
+          enabled: false
+        - name: rate-limit
+          enabled: false
       responses:
         "302":
           description: Redirect to SPA
@@ -4629,13 +4998,19 @@ paths:
       summary: No API operation at this path
       tags:
         - Frontend
+      security:
+        - {}
       x-barbacane-dispatch:
         name: mock
         config:
           status: 404
           body: '{"type":"urn:burst:error:not_found","title":"Not Found","status":404,"detail":"No API operation matches this path."}'
           content_type: application/problem+json
-      x-barbacane-middlewares: []
+      x-barbacane-middlewares:
+        - name: oidc-auth
+          enabled: false
+        - name: rate-limit
+          enabled: false
       parameters:
         - name: path
           description: The rest of the path under /api/.
@@ -4659,6 +5034,8 @@ paths:
       summary: Serve SPA static files from S3 with index.html fallback
       tags:
         - Frontend
+      security:
+        - {}
       x-barbacane-dispatch:
         name: s3
         config:
@@ -4670,7 +5047,11 @@ paths:
           force_path_style: true
           key_param: path
           fallback_key: index.html
-      x-barbacane-middlewares: []
+      x-barbacane-middlewares:
+        - name: oidc-auth
+          enabled: false
+        - name: rate-limit
+          enabled: false
       parameters:
         - name: path
           description: Path of the file to serve; paths with no file serve index.html.
@@ -4750,6 +5131,73 @@ components:
         pattern: "^(wh_)?[0-9a-f-]{36}$"
         maxLength: 39
         example: "wh_0193a5e0-7c1a-7000-8000-000000000200"
+    BotId:
+      name: botId
+      in: path
+      required: true
+      description: ID of the bot, which is its user ID.
+      schema:
+        type: string
+        pattern: "^usr_[0-9a-f-]{36}$"
+        maxLength: 40
+    KeyId:
+      name: keyId
+      in: path
+      required: true
+      description: API key ID (prefixed with key_ or raw UUID).
+      schema:
+        type: string
+        pattern: "^(key_)?[0-9a-f-]{36}$"
+        maxLength: 40
+    BindingId:
+      name: bindingId
+      in: path
+      required: true
+      description: Group binding ID (prefixed with gb_ or raw UUID).
+      schema:
+        type: string
+        pattern: "^(gb_)?[0-9a-f-]{36}$"
+        maxLength: 40
+    ExportId:
+      name: exportId
+      in: path
+      required: true
+      description: Export ID (prefixed with exp_).
+      schema:
+        type: string
+        pattern: "^exp_[0-9a-f-]{36}$"
+        maxLength: 40
+    EmojiId:
+      name: emojiId
+      in: path
+      required: true
+      description: Custom emoji ID (a UUID).
+      schema:
+        type: string
+        pattern: "^[0-9a-f-]{36}$"
+        maxLength: 36
+        example: "0193a5e0-7c1a-7000-8000-000000000600"
+    ReactionEmoji:
+      name: emoji
+      in: path
+      required: true
+      description: Emoji character or custom emoji shortcode.
+      schema:
+        type: string
+        pattern: "^.+$"
+        minLength: 1
+        maxLength: 64
+        example: "👍"
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Number of items per page; Burst serves at most 200.
+      schema:
+        type: string
+        maxLength: 3
+        pattern: "^[1-9][0-9]{0,2}$"
+        default: "50"
 
   responses:
     Unauthorized:
@@ -4770,14 +5218,10 @@ components:
     RateLimited:
       description: Rate limited
       headers:
-        X-RateLimit-Limit:
-          $ref: "#/components/headers/X-RateLimit-Limit"
-        X-RateLimit-Remaining:
-          $ref: "#/components/headers/X-RateLimit-Remaining"
-        X-RateLimit-Reset:
-          $ref: "#/components/headers/X-RateLimit-Reset"
-        X-RateLimit-Policy:
-          $ref: "#/components/headers/X-RateLimit-Policy"
+        RateLimit-Policy:
+          $ref: "#/components/headers/RateLimit-Policy"
+        RateLimit:
+          $ref: "#/components/headers/RateLimit"
         Retry-After:
           $ref: "#/components/headers/Retry-After"
       content:
@@ -4916,30 +5360,53 @@ components:
       schema:
         type: integer
         format: int32
+        minimum: 1
+        maximum: 2147483647
         example: 100
     X-RateLimit-Remaining:
       description: Remaining requests in the current window.
       schema:
         type: integer
         format: int32
+        minimum: 0
+        maximum: 2147483647
         example: 87
     X-RateLimit-Reset:
       description: Unix timestamp when the current window resets.
       schema:
         type: integer
         format: int64
+        minimum: 0
+        maximum: 9223372036854775807
         example: 1741200000
     X-RateLimit-Policy:
-      description: Policy name and settings (IETF draft-ietf-httpapi-ratelimit-headers).
+      description: Name, quota and window in seconds of the policy that counted the request (draft-ietf-httpapi-ratelimit-headers).
       schema:
         type: string
+        pattern: "^[^;]+;q=[0-9]+;w=[0-9]+$"
         maxLength: 100
-        example: "100;w=60"
+        example: "default;q=300;w=60"
+    RateLimit-Policy:
+      description: Name, quota and window in seconds of the policy that refused the request.
+      schema:
+        type: string
+        pattern: "^[^;]+;q=[0-9]+;w=[0-9]+$"
+        maxLength: 100
+        example: "default;q=300;w=60"
+    RateLimit:
+      description: Quota, remaining requests (0) and seconds until a request is admitted again.
+      schema:
+        type: string
+        pattern: "^limit=[0-9]+, remaining=0, reset=[0-9]+$"
+        maxLength: 100
+        example: "limit=300, remaining=0, reset=30"
     Retry-After:
-      description: Seconds until the next request will be accepted.
+      description: Seconds until a request is admitted again, when the limiter knows it.
       schema:
         type: integer
         format: int32
+        minimum: 0
+        maximum: 2147483647
         example: 12
 
   schemas:
@@ -4984,6 +5451,7 @@ components:
           type: string
           format: uri
           maxLength: 2048
+          example: "https://chat.example/avatars/alice.png"
         role:
           description: Instance role, which sets what the user may do across the instance.
           type: string
@@ -5011,6 +5479,7 @@ components:
           example: "In a meeting"
         statusEmoji:
           type: string
+          pattern: "^[^\\s\\x00-\\x1f]*[^\\x00-\\x7f][^\\s\\x00-\\x1f]*$"
           maxLength: 16
           description: Custom status emoji. Absent when none is set or the status has expired.
           example: "📅"
@@ -5054,7 +5523,7 @@ components:
           type: string
           maxLength: 40
           pattern: "^usr_[0-9a-f-]{36}$"
-          description: Cursor for next page, absent if no more results.
+          description: Cursor for the next page of users, absent on the last page.
           example: "usr_0193a5e0-7c1a-7000-8000-000000000002"
 
     ProblemDetails:
@@ -5095,12 +5564,17 @@ components:
           format: uri
           maxLength: 2048
           description: URI identifying the specific occurrence.
+          example: "/api/channels/ch_0193a5e0-7c1a-7000-8000-000000000010"
         errors:
           type: array
           maxItems: 100
           description: Validation errors when type is urn:burst:error:validation.
           items:
             $ref: "#/components/schemas/ValidationError"
+          example:
+            - code: "required"
+              message: "Field 'email' is required"
+              location: "body.email"
 
     ValidationError:
       type: object
@@ -5210,6 +5684,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          maximum: 9223372036854775807
           description: Number of unread messages for the current user in this channel.
           example: 3
 
@@ -5218,6 +5693,7 @@ components:
       description: Request body for creating a new channel.
       required:
         - name
+      additionalProperties: false
       properties:
         name:
           description: Display name.
@@ -5240,35 +5716,41 @@ components:
           default: public
           example: "public"
         topic:
-          description: Short line shown in the channel header.
+          description: Topic of the new channel, shown in its header.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 512
+          example: "Release coordination"
         description:
-          description: Longer text about the channel's purpose.
+          description: What the new channel is for, at more length than the topic.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 2048
+          example: "Where the team plans and ships releases."
 
     UpdateChannelRequest:
       type: object
       description: Request body for updating a channel.
+      additionalProperties: false
       properties:
         name:
-          description: New display name.
+          description: New name of the channel.
           type: string
           pattern: "^.+$"
           maxLength: 128
+          example: "Releases"
         topic:
-          description: New topic. An empty string clears it.
+          description: New topic of the channel. An empty string clears it.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 512
+          example: "Release coordination"
         description:
-          description: New description. An empty string clears it.
+          description: New description of the channel. An empty string clears it.
           type: string
           pattern: "^[\\s\\S]*$"
           maxLength: 2048
+          example: "Where the team plans and ships releases."
 
     ChannelMember:
       type: object
@@ -5344,6 +5826,7 @@ components:
           pattern: "^msg_[0-9a-f-]{36}$"
           maxLength: 40
           description: Thread root message ID. Null for top-level messages.
+          example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         content:
           type: string
           pattern: "^[\\s\\S]*$"
@@ -5355,15 +5838,18 @@ components:
           format: date-time
           maxLength: 30
           description: Set when message has been edited.
+          example: "2026-03-06T10:00:00Z"
         deletedAt:
           type: string
           format: date-time
           maxLength: 30
           description: Set when message has been soft-deleted.
+          example: "2026-03-06T10:00:00Z"
         replyCount:
           type: integer
           format: int64
           minimum: 0
+          maximum: 9223372036854775807
           description: Number of replies in this message's thread.
           example: 0
         reactions:
@@ -5372,12 +5858,26 @@ components:
           description: Aggregated emoji reactions on this message.
           items:
             $ref: "#/components/schemas/ReactionCount"
+          example:
+            - emoji: "👍"
+              count: 3
+              userIds:
+                - "usr_0193a5e0-7c1a-7000-8000-000000000001"
         attachments:
           type: array
           maxItems: 10
           description: File attachments on this message.
           items:
             $ref: "#/components/schemas/Attachment"
+          example:
+            - id: "att_0193a5e0-7c1a-7000-8000-000000000200"
+              fileName: "screenshot.png"
+              fileSize: 204800
+              contentType: "image/png"
+              metadata:
+                width: 1280
+                height: 720
+              createdAt: "2026-03-06T10:05:00Z"
         createdAt:
           description: When the message was posted.
           type: string
@@ -5397,11 +5897,34 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/Message"
+          example:
+            - id: "msg_0193a5e0-7c1a-7000-8000-000000000100"
+              channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              userId: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              content: "Hello, world!"
+              editedAt: "2026-03-06T10:00:00Z"
+              replyCount: 0
+              reactions:
+                - emoji: "👍"
+                  count: 3
+                  userIds:
+                    - "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              attachments:
+                - id: "att_0193a5e0-7c1a-7000-8000-000000000200"
+                  fileName: "screenshot.png"
+                  fileSize: 204800
+                  contentType: "image/png"
+                  metadata:
+                    width: 1280
+                    height: 720
+                  createdAt: "2026-03-06T10:05:00Z"
+              createdAt: "2026-03-06T10:05:00Z"
         cursor:
           type: string
           maxLength: 40
           pattern: "^msg_[0-9a-f-]{36}$"
-          description: Cursor for next page (oldest message ID), absent if no more results.
+          description: Cursor for the next page of messages, absent on the last page.
+          example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
 
     ChannelMemberList:
       type: object
@@ -5415,10 +5938,16 @@ components:
           maxItems: 10000
           items:
             $ref: "#/components/schemas/ChannelMember"
+          example:
+            - userId: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              role: "member"
+              joinedAt: "2026-03-06T10:00:00Z"
         cursor:
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
-          description: Cursor for next page, absent if no more results.
+          description: Cursor for the next page of members, absent on the last page.
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
 
     CustomEmoji:
       description: "A custom emoji: a shortcode and the image it stands for."
@@ -5427,12 +5956,16 @@ components:
       properties:
         id:
           type: string
+          pattern: "^[0-9a-f-]{36}$"
           maxLength: 40
           description: Emoji unique identifier.
+          example: "0193a5e0-7c1a-7000-8000-000000000600"
         shortcode:
           type: string
+          pattern: "^[a-z0-9_]{2,32}$"
           maxLength: 64
           description: Shortcode used to insert the emoji (e.g. "party_parrot").
+          example: "party_parrot"
         imageUrl:
           type: string
           maxLength: 2048
@@ -5440,39 +5973,47 @@ components:
           description: >-
             Path of the emoji image on this server
             (`/api/emojis/{emojiId}/image`), fetched with the caller's token.
+          example: "/api/emojis/0193a5e0-7c1a-7000-8000-000000000600/image"
         createdBy:
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
           description: User ID of the emoji creator.
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         createdAt:
           description: When the emoji was uploaded.
           type: string
           maxLength: 40
           format: date-time
+          example: "2026-03-06T10:00:00Z"
 
     UpdateProfileRequest:
       description: Profile fields to change. Fields left out keep their value.
       type: object
       minProperties: 1
+      additionalProperties: false
       properties:
         displayName:
           type: string
           pattern: "^[^\\x00-\\x1f]+$"
           maxLength: 128
           description: Display name shown in messages and sidebar.
+          example: "Alice Martin"
         email:
           type: string
           format: email
           maxLength: 320
           description: Email address.
+          example: "alice@example.com"
         statusText:
           type: string
+          pattern: "^.*$"
           maxLength: 128
           deprecated: true
           description: >-
             Short status text (e.g. "On vacation"). Use `PUT /api/users/me/status`,
             which also sets an emoji and an expiry, and can clear the status.
-
+          example: "In a meeting"
     SetStatusRequest:
       type: object
       description: A custom status. At least one of `text` and `emoji` must be non-blank.
@@ -5481,11 +6022,13 @@ components:
       properties:
         text:
           type: string
+          pattern: "^.*$"
           maxLength: 100
           description: Status text, trimmed.
           example: "In a meeting"
         emoji:
           type: string
+          pattern: "^\\s*([^\\s\\x00-\\x1f]*[^\\x00-\\x7f][^\\s\\x00-\\x1f]*)?\\s*$"
           maxLength: 16
           description: A single emoji, including ZWJ sequences, flags and skin tones.
           example: "📅"
@@ -5529,6 +6072,12 @@ components:
           items:
             type: string
             enum: [mon, tue, wed, thu, fri, sat, sun]
+          example:
+            - "mon"
+            - "tue"
+            - "wed"
+            - "thu"
+            - "fri"
         timeZone:
           type: string
           maxLength: 64
@@ -5545,14 +6094,27 @@ components:
           format: date-time
           maxLength: 40
           description: Notifications are held back until this time. Absent when not snoozed.
+          example: "2026-03-06T10:00:00Z"
         schedule:
           description: Weekly quiet hours. Absent when none are set.
+          type: object
           $ref: "#/components/schemas/DoNotDisturbSchedule"
+          example:
+            start: "22:00"
+            end: "07:00"
+            days:
+              - "mon"
+              - "tue"
+              - "wed"
+              - "thu"
+              - "fri"
+            timeZone: "Europe/Paris"
         quietUntil:
           type: string
           format: date-time
           maxLength: 40
           description: When the current quiet period ends. Absent when not quiet now.
+          example: "2026-03-06T10:00:00Z"
 
     SetDoNotDisturbRequest:
       type: object
@@ -5564,9 +6126,21 @@ components:
           format: date-time
           maxLength: 40
           description: Must be in the future.
+          example: "2026-03-06T10:00:00Z"
         schedule:
           description: Weekly quiet hours. Absent to clear them.
+          type: object
           $ref: "#/components/schemas/DoNotDisturbSchedule"
+          example:
+            start: "22:00"
+            end: "07:00"
+            days:
+              - "mon"
+              - "tue"
+              - "wed"
+              - "thu"
+              - "fri"
+            timeZone: "Europe/Paris"
 
     Export:
       type: object
@@ -5583,42 +6157,54 @@ components:
           type: string
           pattern: "^exp_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "exp_0193a5e0-7c1a-7000-8000-000000000300"
         scope:
           description: "`instance` exports every channel; `channel` exports one."
           type: string
           enum: [instance, channel]
+          example: "instance"
         channelId:
           type: string
+          pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 40
           description: The exported channel, for a channel export.
+          example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         status:
           description: "`pending` until the export starts, then `running`, then `completed` or `failed`."
           type: string
           enum: [pending, running, completed, failed]
+          example: "pending"
         requestedBy:
           description: ID of the admin who requested the export.
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         sizeBytes:
           type: integer
           format: int64
           minimum: 0
           maximum: 9223372036854775807
           description: Size of the archive, once completed.
+          example: 1048576
         error:
           type: string
+          pattern: "^[\\s\\S]*$"
           maxLength: 2048
           description: Why the export failed.
+          example: "the export storage refused the archive"
         createdAt:
           description: When the export was requested.
           type: string
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         completedAt:
           description: When the export completed or failed. Absent before then.
           type: string
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
 
     ExportList:
       description: Cursor-paginated list of data exports, newest first.
@@ -5632,10 +6218,22 @@ components:
           maxItems: 50
           items:
             $ref: "#/components/schemas/Export"
+          example:
+            - id: "exp_0193a5e0-7c1a-7000-8000-000000000300"
+              scope: "instance"
+              channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              status: "pending"
+              requestedBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              sizeBytes: 1048576
+              error: "the export storage refused the archive"
+              createdAt: "2026-03-06T10:00:00Z"
+              completedAt: "2026-03-06T10:00:00Z"
         cursor:
           description: Cursor for the next page, absent if no more results.
           type: string
+          pattern: "^exp_[0-9a-f-]{36}$"
           maxLength: 64
+          example: "exp_0193a5e0-7c1a-7000-8000-000000000300"
 
     CreateExportRequest:
       description: "What to export: one channel, or the whole instance."
@@ -5647,18 +6245,20 @@ components:
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 40
           description: One channel to export. The whole instance when absent.
+          example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
 
     SendMessageRequest:
       type: object
       description: Request body for sending a new message.
       required:
         - content
+      additionalProperties: false
       properties:
         content:
           type: string
-          pattern: "^.+$"
+          pattern: "^[\\s\\S]*\\S[\\s\\S]*$"
           maxLength: 4000
-          description: Message text content.
+          description: Message text content, on one or more lines; not blank.
           example: "Hello, world!"
         threadId:
           type: string
@@ -5672,16 +6272,20 @@ components:
       description: Multipart form for sending a message with file attachments.
       required:
         - content
+      additionalProperties: false
       properties:
         content:
           type: string
-          pattern: "^.+$"
+          pattern: "^[\\s\\S]*$"
           maxLength: 4000
-          description: Message text content.
+          description: Message text content, on one or more lines; empty when the message is only files.
+          example: "Here is the screenshot."
         threadId:
           type: string
+          pattern: "^(msg_)?[0-9a-f-]{36}$"
           maxLength: 40
           description: ID of the thread root message.
+          example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         files:
           type: array
           items:
@@ -5696,12 +6300,13 @@ components:
       description: Request body for editing a message.
       required:
         - content
+      additionalProperties: false
       properties:
         content:
           type: string
-          pattern: "^.+$"
+          pattern: "^[\\s\\S]*\\S[\\s\\S]*$"
           maxLength: 4000
-          description: Updated message text content.
+          description: Updated message text content, on one or more lines; not blank.
           example: "Hello, world! (edited)"
 
     ReactionCount:
@@ -5714,6 +6319,7 @@ components:
       properties:
         emoji:
           type: string
+          pattern: "^.+$"
           maxLength: 64
           description: Emoji character or shortcode.
           example: "👍"
@@ -5721,6 +6327,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          maximum: 9223372036854775807
           description: Total number of users who reacted with this emoji.
           example: 3
         userIds:
@@ -5739,6 +6346,7 @@ components:
       description: >-
         Who to add. Omit `userId`, or send your own, to join a public channel
         yourself.
+      additionalProperties: false
       properties:
         userId:
           type: string
@@ -5757,25 +6365,30 @@ components:
           type: string
           pattern: "^gb_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "gb_0193a5e0-7c1a-7000-8000-000000000400"
         channelId:
           description: ID of the channel the binding grants membership of.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         group:
           type: string
           pattern: "^.+$"
           maxLength: 256
           description: The group as the identity provider names it in the groups claim.
+          example: "engineering"
         role:
           description: Channel role the binding grants. A guest is granted `member` whatever this says.
           type: string
           enum: [member, moderator]
+          example: "member"
         createdAt:
           description: When the binding was created.
           type: string
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
 
     GroupBindingList:
       description: A channel's group bindings.
@@ -5788,17 +6401,25 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/GroupBinding"
+          example:
+            - id: "gb_0193a5e0-7c1a-7000-8000-000000000400"
+              channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              group: "engineering"
+              role: "member"
+              createdAt: "2026-03-06T10:00:00Z"
 
     CreateGroupBindingRequest:
       description: The group to bind and the channel role it grants.
       type: object
       required: [group]
+      additionalProperties: false
       properties:
         group:
           description: Identity provider group, matched against the groups Burst reads at each sign-in.
           type: string
           pattern: "^.+$"
           maxLength: 256
+          example: "engineering"
         role:
           description: Channel role to grant.
           type: string
@@ -5809,23 +6430,26 @@ components:
       description: The channel role the binding grants from now on.
       type: object
       required: [role]
+      additionalProperties: false
       properties:
         role:
-          description: Channel role to grant.
+          description: Channel role the binding grants from now on.
           type: string
           enum: [member, moderator]
+          example: "member"
 
     AdminAddChannelMemberRequest:
       type: object
       description: Who to add to a channel, and as what.
       required:
         - userId
+      additionalProperties: false
       properties:
         userId:
           type: string
           pattern: "^(usr_)?[0-9a-f-]{36}$"
           maxLength: 40
-          description: ID of the user to add.
+          description: ID of the user an admin adds to the channel.
           example: "usr_0193a5e0-7c1a-7000-8000-000000000002"
         role:
           type: string
@@ -5840,6 +6464,7 @@ components:
       description: The role to give a member.
       required:
         - role
+      additionalProperties: false
       properties:
         role:
           type: string
@@ -5847,6 +6472,7 @@ components:
             - moderator
             - member
           description: "`owner` cannot be given; ownership does not transfer this way."
+          example: "moderator"
 
     VersionInfo:
       type: object
@@ -5870,9 +6496,11 @@ components:
 
     CreateDmRequest:
       type: object
-      description: Request body for creating or retrieving a DM channel.
-      required:
-        - userId
+      description: >-
+        Request body for creating or retrieving a DM channel: `userId` for a DM
+        with one user, or `userIds` for a group DM. With both, `userIds` counts.
+      minProperties: 1
+      additionalProperties: false
       properties:
         userId:
           type: string
@@ -5880,6 +6508,20 @@ components:
           maxLength: 40
           description: ID of the user to open a DM with.
           example: "usr_0193a5e0-7c1a-7000-8000-000000000002"
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          description: >-
+            IDs of the users to open a group DM with, the caller aside. One ID
+            opens the DM with that user.
+          items:
+            type: string
+            pattern: "^(usr_)?[0-9a-f-]{36}$"
+            maxLength: 40
+          example:
+            - "usr_0193a5e0-7c1a-7000-8000-000000000002"
+            - "usr_0193a5e0-7c1a-7000-8000-000000000003"
 
     SearchResult:
       type: object
@@ -5894,6 +6536,7 @@ components:
       properties:
         matchedFile:
           type: string
+          pattern: "^.+$"
           maxLength: 255
           description: >-
             The name of the attached file that matched the query, present when
@@ -5903,16 +6546,16 @@ components:
           type: string
           pattern: "^msg_[0-9a-f-]{36}$"
           maxLength: 40
-          description: Prefixed message ID.
+          description: Prefixed ID of the matching message.
           example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         channelId:
-          description: ID of the channel the message was posted in.
+          description: ID of the channel the matching message was posted in.
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 39
           example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         userId:
-          description: ID of the author.
+          description: ID of the matching message's author.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
@@ -5922,6 +6565,7 @@ components:
           pattern: "^msg_[0-9a-f-]{36}$"
           maxLength: 40
           description: Thread root message ID. Absent for top-level messages.
+          example: "msg_0193a5e0-7c1a-7000-8000-000000000100"
         content:
           type: string
           pattern: "^[\\s\\S]*$"
@@ -5930,13 +6574,14 @@ components:
           example: "The deploy fix is ready for review"
         headline:
           type: string
+          pattern: "^[\\s\\S]*$"
           maxLength: 1000
           description: >-
             Highlighted snippet with <mark> tags around matching terms.
             Suitable for rendering in search result UIs.
           example: "The <mark>deploy</mark> <mark>fix</mark> is ready for review"
         createdAt:
-          description: When the message was posted.
+          description: When the matching message was posted.
           type: string
           format: date-time
           maxLength: 30
@@ -5954,11 +6599,20 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/SearchResult"
+          example:
+            - matchedFile: "q3-report.pdf"
+              id: "msg_0193a5e0-7c1a-7000-8000-000000000100"
+              channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              userId: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              content: "The deploy fix is ready for review"
+              headline: "The <mark>deploy</mark> <mark>fix</mark> is ready for review"
+              createdAt: "2026-03-06T10:05:00Z"
         cursor:
           type: string
-          maxLength: 40
-          pattern: "^msg_[0-9a-f-]{36}$"
-          description: Cursor for next page, absent if no more results.
+          maxLength: 64
+          pattern: "^[0-9.]+_[0-9a-f-]{36}$"
+          description: Cursor for the next page of results, absent on the last page.
+          example: "0.0607927_0193a5e0-7c1a-7000-8000-000000000100"
 
     Attachment:
       type: object
@@ -5979,6 +6633,7 @@ components:
           example: "att_0193a5e0-7c1a-7000-8000-000000000200"
         fileName:
           type: string
+          pattern: "^.+$"
           maxLength: 255
           description: Original file name.
           example: "screenshot.png"
@@ -5986,17 +6641,37 @@ components:
           type: integer
           format: int64
           minimum: 0
+          maximum: 9223372036854775807
           description: File size in bytes.
           example: 204800
         contentType:
           type: string
+          pattern: "^[^/\\s]+/[^\\s;]+(;.*)?$"
           maxLength: 255
           description: MIME type of the file.
           example: "image/png"
         metadata:
           type: object
-          description: Additional metadata (e.g. image width/height).
-          additionalProperties: true
+          description: The image's size in pixels; empty for other files.
+          properties:
+            width:
+              type: integer
+              format: int64
+              minimum: 0
+              maximum: 4294967295
+              description: Image width in pixels.
+              example: 1280
+            height:
+              type: integer
+              format: int64
+              minimum: 0
+              maximum: 4294967295
+              description: Image height in pixels.
+              example: 720
+          additionalProperties: false
+          example:
+            width: 1280
+            height: 720
         createdAt:
           description: When the file was uploaded.
           type: string
@@ -6006,67 +6681,56 @@ components:
 
     # ── Pin & Admin schemas ──
 
-    PinnedMessage:
-      description: A message pinned to a channel.
-      type: object
-      required: [channelId, messageId, pinnedBy, pinnedAt]
-      properties:
-        channelId:
-          description: ID of the channel.
-          type: string
-          maxLength: 40
-        messageId:
-          description: ID of the pinned message.
-          type: string
-          maxLength: 40
-        pinnedBy:
-          description: ID of the user who pinned it.
-          type: string
-          maxLength: 40
-        pinnedAt:
-          description: When it was pinned.
-          type: string
-          format: date-time
-          maxLength: 30
-
     AdminUser:
       description: User record as seen by administrators, includes role and deactivation status.
       type: object
       required: [id, username, displayName, role, isBot, createdAt]
       properties:
         id:
-          description: Prefixed user ID.
+          description: Prefixed ID of the account.
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         username:
-          description: Unique handle, shown as @username.
+          description: The account's unique handle, shown as @username.
           type: string
+          pattern: "^[a-zA-Z0-9._-]+$"
           maxLength: 100
+          example: "alice"
         displayName:
-          description: Name shown in messages and member lists.
+          description: The account's name in messages and member lists.
           type: string
+          pattern: "^[^\\x00-\\x1f]+$"
           maxLength: 200
+          example: "Alice Martin"
         email:
-          description: Email address, when Burst has one.
+          description: The account's email address, when Burst has one.
           type: string
+          format: email
           maxLength: 255
+          example: "alice@example.com"
         role:
           description: Instance role, which sets what the account may do across the instance.
           type: string
           enum: [admin, integrator, moderator, member, guest]
+          example: "admin"
         isBot:
-          description: Whether the account is a bot.
+          description: Whether the account belongs to a bot.
           type: boolean
+          example: false
         deactivatedAt:
           description: When the account was deactivated. Absent for an active account.
           type: string
           format: date-time
           maxLength: 30
+          example: "2026-03-06T10:00:00Z"
         createdAt:
-          description: When the account was created.
+          description: When the account was created in Burst.
           type: string
           format: date-time
           maxLength: 30
+          example: "2026-03-06T10:00:00Z"
 
     AdminUserList:
       description: Cursor-paginated list of admin user records.
@@ -6079,10 +6743,21 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/AdminUser"
+          example:
+            - id: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              username: "alice"
+              displayName: "Alice Martin"
+              email: "alice@example.com"
+              role: "admin"
+              isBot: false
+              deactivatedAt: "2026-03-06T10:00:00Z"
+              createdAt: "2026-03-06T10:00:00Z"
         cursor:
-          description: Cursor for the next page, absent if no more results.
+          description: Cursor for the next page of accounts, absent on the last page.
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
 
     AdminChannelList:
       description: Cursor-paginated list of channels for admin management.
@@ -6090,15 +6765,30 @@ components:
       required: [items]
       properties:
         items:
-          description: The channels in this page.
+          description: The channels in this page, public and private.
           type: array
           maxItems: 200
           items:
             $ref: "#/components/schemas/Channel"
+          example:
+            - id: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              kind: "public"
+              name: "engineering"
+              slug: "engineering"
+              topic: "Engineering discussions"
+              description: "Main channel for the engineering team"
+              createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              isArchived: false
+              isReadonly: false
+              createdAt: "2026-03-06T10:00:00Z"
+              updatedAt: "2026-03-06T10:00:00Z"
+              unreadCount: 3
         cursor:
-          description: Cursor for the next page, absent if no more results.
+          description: Cursor for the next page of all channels, absent on the last page.
           type: string
+          pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
 
     AuditLogEntry:
       description: A single audit log record capturing an admin action.
@@ -6108,37 +6798,51 @@ components:
         id:
           description: ID of the entry.
           type: string
+          pattern: "^[0-9a-f-]{36}$"
           maxLength: 40
+          example: "0193a5e0-7c1a-7000-8000-000000000600"
         userId:
           description: ID of the account that acted.
           type: string
+          pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         action:
           description: What was done, as `<target>.<verb>`, such as `channel.created`.
           type: string
+          pattern: "^[a-z_]+\\.[a-z_]+$"
           maxLength: 100
+          example: "channel.member_role_changed"
         targetType:
           description: Kind of object acted on, such as `channel` or `user`.
           type: string
+          pattern: "^[a-z_]+$"
           maxLength: 50
+          example: "channel"
         targetId:
           description: ID of the object acted on.
           type: string
+          pattern: "^[0-9a-f-]{36}$"
           maxLength: 40
+          example: "0193a5e0-7c1a-7000-8000-000000000600"
         metadata:
           description: Details of the action, which depend on the action.
           type: object
-          additionalProperties: true
+          example:
+            user_id: "usr_0193a5e0-7c1a-7000-8000-000000000002"
+            role: "moderator"
         createdAt:
           description: When the action happened.
           type: string
           format: date-time
           maxLength: 30
+          example: "2026-03-06T10:00:00Z"
         apiKeyId:
           type: ["string", "null"]
           pattern: "^key_[0-9a-f-]{36}$"
           maxLength: 40
           description: The API key the action was taken with, if any.
+          example: "key_0193a5e0-7c1a-7000-8000-000000000500"
 
     ApiKey:
       type: object
@@ -6150,36 +6854,43 @@ components:
           type: string
           pattern: "^key_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "key_0193a5e0-7c1a-7000-8000-000000000500"
         botId:
           description: ID of the bot the key authenticates as.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         name:
           description: What the key is for.
           type: string
           pattern: "^.+$"
           maxLength: 64
+          example: "OpenTofu"
         prefix:
           type: string
           pattern: "^burst_[0-9a-f]{8}$"
           maxLength: 14
           description: The key's first characters, to tell it from the bot's other keys.
+          example: "burst_3f9c2a1b"
         createdAt:
           description: When the key was issued.
           type: string
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         expiresAt:
           description: When the key stops authenticating. Null for a key that lasts until revoked.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         lastUsedAt:
           type: ["string", "null"]
           format: date-time
           maxLength: 40
           description: Updated at most once a minute.
+          example: "2026-03-06T10:00:00Z"
 
     IssuedApiKey:
       type: object
@@ -6187,45 +6898,53 @@ components:
       required: [id, botId, name, prefix, createdAt, secret]
       properties:
         id:
-          description: Prefixed key ID.
+          description: Prefixed ID of the new key.
           type: string
           pattern: "^key_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "key_0193a5e0-7c1a-7000-8000-000000000500"
         botId:
-          description: ID of the bot the key authenticates as.
+          description: ID of the bot the new key authenticates as.
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         name:
-          description: What the key is for.
+          description: What the new key is for.
           type: string
           pattern: "^.+$"
           maxLength: 64
+          example: "OpenTofu"
         prefix:
-          description: The key's first characters, to tell it from the bot's other keys.
+          description: The new key's first characters, shown in key lists.
           type: string
           pattern: "^burst_[0-9a-f]{8}$"
           maxLength: 14
+          example: "burst_3f9c2a1b"
         createdAt:
-          description: When the key was issued.
+          description: When the new key was issued.
           type: string
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         expiresAt:
-          description: When the key stops authenticating. Null for a key that lasts until revoked.
+          description: When the new key stops authenticating. Null for a key that lasts until revoked.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         lastUsedAt:
           description: Null for a new key.
           type: ["string", "null"]
           format: date-time
           maxLength: 40
+          example: "2026-03-06T10:00:00Z"
         secret:
           type: string
           pattern: "^burst_[0-9a-f]{64}$"
           maxLength: 70
           description: "The key. Send it as `Authorization: Bearer <secret>`."
+          example: "burst_3f9c2a1b7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e7d4e"
 
     ApiKeyList:
       description: A bot's API keys that are not revoked.
@@ -6238,22 +6957,33 @@ components:
           maxItems: 1000
           items:
             $ref: "#/components/schemas/ApiKey"
+          example:
+            - id: "key_0193a5e0-7c1a-7000-8000-000000000500"
+              botId: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              name: "OpenTofu"
+              prefix: "burst_3f9c2a1b"
+              createdAt: "2026-03-06T10:00:00Z"
+              expiresAt: "2026-03-06T10:00:00Z"
+              lastUsedAt: "2026-03-06T10:00:00Z"
 
     CreateApiKeyRequest:
       description: A name for the new key and, optionally, when it expires.
       type: object
       required: [name]
+      additionalProperties: false
       properties:
         name:
           type: string
           pattern: "^.+$"
           maxLength: 64
           description: What the key is for, such as `opentofu-production`.
+          example: "OpenTofu"
         expiresAt:
           type: string
           format: date-time
           maxLength: 40
           description: When the key stops authenticating. Unset, it lasts until revoked.
+          example: "2026-03-06T10:00:00Z"
 
     AuditLogList:
       description: Cursor-paginated list of audit log entries.
@@ -6266,10 +6996,23 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/AuditLogEntry"
+          example:
+            - id: "0193a5e0-7c1a-7000-8000-000000000600"
+              userId: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              action: "channel.member_role_changed"
+              targetType: "channel"
+              targetId: "0193a5e0-7c1a-7000-8000-000000000600"
+              metadata:
+                user_id: "usr_0193a5e0-7c1a-7000-8000-000000000002"
+                role: "moderator"
+              createdAt: "2026-03-06T10:00:00Z"
+              apiKeyId: "key_0193a5e0-7c1a-7000-8000-000000000500"
         cursor:
-          description: Cursor for the next page, absent if no more results.
+          description: Cursor for the next page of entries, absent on the last page.
           type: string
+          pattern: "^[0-9a-f-]{36}$"
           maxLength: 40
+          example: "0193a5e0-7c1a-7000-8000-000000000600"
 
     # ── Webhook schemas ──
 
@@ -6296,6 +7039,7 @@ components:
           type: string
           pattern: "^ch_[0-9a-f-]{36}$"
           maxLength: 39
+          example: "ch_0193a5e0-7c1a-7000-8000-000000000010"
         kind:
           description: "`incoming` webhooks post messages to the channel; `outgoing` ones send the channel's messages to url."
           type: string
@@ -6306,6 +7050,7 @@ components:
         name:
           description: Name of the webhook.
           type: string
+          pattern: "^.*\\S.*$"
           maxLength: 128
           example: "CI Notifications"
         url:
@@ -6313,6 +7058,7 @@ components:
           format: uri
           maxLength: 2048
           description: Target URL for outgoing webhooks.
+          example: "https://ci.example/hooks/burst"
         isActive:
           description: An inactive webhook neither accepts nor sends messages.
           type: boolean
@@ -6322,11 +7068,13 @@ components:
           type: string
           pattern: "^usr_[0-9a-f-]{36}$"
           maxLength: 40
+          example: "usr_0193a5e0-7c1a-7000-8000-000000000001"
         createdAt:
           description: When the webhook was created.
           type: string
           format: date-time
           maxLength: 30
+          example: "2026-03-06T10:00:00Z"
 
     WebhookList:
       type: object
@@ -6340,11 +7088,21 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/Webhook"
+          example:
+            - id: "wh_0193a5e0-7c1a-7000-8000-000000000200"
+              channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+              kind: "incoming"
+              name: "CI Notifications"
+              url: "https://ci.example/hooks/burst"
+              isActive: true
+              createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              createdAt: "2026-03-06T10:00:00Z"
         cursor:
-          description: Cursor for the next page, absent if no more results.
+          description: Cursor for the next page of webhooks, absent on the last page.
           type: string
           maxLength: 39
           pattern: "^wh_[0-9a-f-]{36}$"
+          example: "wh_0193a5e0-7c1a-7000-8000-000000000200"
 
     CreateWebhookRequest:
       type: object
@@ -6352,6 +7110,7 @@ components:
       required:
         - kind
         - name
+      additionalProperties: false
       properties:
         kind:
           description: "`incoming` to post messages to the channel; `outgoing` to send the channel's messages to url."
@@ -6359,16 +7118,20 @@ components:
           enum:
             - incoming
             - outgoing
+          example: "incoming"
         name:
-          description: Name of the webhook.
+          description: Name of the new webhook.
           type: string
+          pattern: "^.*\\S.*$"
           minLength: 1
           maxLength: 128
+          example: "CI Notifications"
         url:
           type: string
           format: uri
           maxLength: 2048
           description: Required for outgoing webhooks.
+          example: "https://ci.example/hooks/burst"
 
     CreateWebhookResponse:
       type: object
@@ -6388,26 +7151,43 @@ components:
           properties:
             token:
               type: string
+              pattern: "^[0-9a-f]{64}$"
               maxLength: 64
               description: Plaintext token for authentication (shown once).
+              example: "9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e"
+      example:
+        id: "wh_0193a5e0-7c1a-7000-8000-000000000200"
+        channelId: "ch_0193a5e0-7c1a-7000-8000-000000000010"
+        kind: "incoming"
+        name: "CI Notifications"
+        url: "https://ci.example/hooks/burst"
+        isActive: true
+        createdBy: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+        createdAt: "2026-03-06T10:00:00Z"
+        token: "9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e9b2f6c1e"
 
     UpdateWebhookRequest:
       type: object
       description: Partial update for a webhook.
+      additionalProperties: false
       properties:
         name:
           description: New name.
           type: string
+          pattern: "^.*\\S.*$"
           minLength: 1
           maxLength: 128
+          example: "CI Notifications"
         url:
           description: New destination of an outgoing webhook.
           type: string
           format: uri
           maxLength: 2048
+          example: "https://ci.example/hooks/burst"
         isActive:
           description: "`false` suspends the webhook; `true` resumes it."
           type: boolean
+          example: false
 
     IncomingWebhookPayload:
       type: object
@@ -6417,9 +7197,11 @@ components:
       properties:
         content:
           type: string
+          pattern: "^[\\s\\S]*\\S[\\s\\S]*$"
           minLength: 1
           maxLength: 40000
           description: Message content to post.
+          example: "Deploy of v1.4.2 finished."
 
     # ── Bot schemas ──
 
@@ -6429,6 +7211,7 @@ components:
       required:
         - username
         - displayName
+      additionalProperties: false
       properties:
         username:
           description: "Unique handle: lowercase letters, digits, underscores and hyphens."
@@ -6438,8 +7221,9 @@ components:
           maxLength: 64
           example: "ci-bot"
         displayName:
-          description: Name shown in messages and member lists.
+          description: The bot's name in messages and member lists.
           type: string
+          pattern: "^[^\\x00-\\x1f]+$"
           minLength: 1
           maxLength: 128
           example: "CI Bot"
@@ -6447,12 +7231,15 @@ components:
     UpdateBotRequest:
       type: object
       description: Partial update for a bot user.
+      additionalProperties: false
       properties:
         displayName:
-          description: New display name.
+          description: New name of the bot, shown in messages and member lists.
           type: string
+          pattern: "^[^\\x00-\\x1f]+$"
           minLength: 1
           maxLength: 128
+          example: "CI Bot"
 
     BotList:
       type: object
@@ -6466,3 +7253,12 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/AdminUser"
+          example:
+            - id: "usr_0193a5e0-7c1a-7000-8000-000000000001"
+              username: "alice"
+              displayName: "Alice Martin"
+              email: "alice@example.com"
+              role: "admin"
+              isBot: false
+              deactivatedAt: "2026-03-06T10:00:00Z"
+              createdAt: "2026-03-06T10:00:00Z"

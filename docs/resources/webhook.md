@@ -40,7 +40,7 @@ output "ci_webhook_token" {
 
 - `channel_id` (String) ID of the channel the webhook belongs to. Changing it replaces the webhook.
 - `kind` (String) `incoming` to post messages to the channel; `outgoing` to send the channel's messages to url. One of `incoming`, `outgoing`. Changing it replaces the webhook.
-- `name` (String) Name of the webhook.
+- `name` (String) Name of the new webhook.
 
 ### Optional
 

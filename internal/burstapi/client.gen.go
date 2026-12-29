@@ -72,49 +72,77 @@ func (e UpdateAdminUserJSONBodyRole) Valid() bool {
 
 // AdminUser User record as seen by administrators, includes role and deactivation status.
 type AdminUser struct {
-	// CreatedAt When the account was created.
+	// CreatedAt When the account was created in Burst.
+	//
+	// Example: 2026-03-06T10:00:00Z
 	CreatedAt time.Time `json:"createdAt"`
 
 	// DeactivatedAt When the account was deactivated. Absent for an active account.
+	//
+	// Example: 2026-03-06T10:00:00Z
 	DeactivatedAt *time.Time `json:"deactivatedAt,omitempty"`
 
-	// DisplayName Name shown in messages and member lists.
+	// DisplayName The account's name in messages and member lists.
+	//
+	// Example: Alice Martin
 	DisplayName string `json:"displayName"`
 
-	// Email Email address, when Burst has one.
+	// Email The account's email address, when Burst has one.
+	//
+	// Example: alice@example.com
 	Email *string `json:"email,omitempty"`
 
-	// Id Prefixed user ID.
+	// Id Prefixed ID of the account.
+	//
+	// Example: usr_0193a5e0-7c1a-7000-8000-000000000001
 	Id string `json:"id"`
 
-	// IsBot Whether the account is a bot.
+	// IsBot Whether the account belongs to a bot.
+	//
+	// Example: false
 	IsBot bool `json:"isBot"`
 
 	// Role Instance role, which sets what the account may do across the instance.
+	//
+	// Example: admin
 	Role AdminUserRole `json:"role"`
 
-	// Username Unique handle, shown as @username.
+	// Username The account's unique handle, shown as @username.
+	//
+	// Example: alice
 	Username string `json:"username"`
 }
 
 // AdminUserRole Instance role, which sets what the account may do across the instance.
+//
+// Example: admin
 type AdminUserRole string
 
 // CustomEmoji A custom emoji: a shortcode and the image it stands for.
 type CustomEmoji struct {
 	// CreatedAt When the emoji was uploaded.
+	//
+	// Example: 2026-03-06T10:00:00Z
 	CreatedAt time.Time `json:"createdAt"`
 
 	// CreatedBy User ID of the emoji creator.
+	//
+	// Example: usr_0193a5e0-7c1a-7000-8000-000000000001
 	CreatedBy string `json:"createdBy"`
 
 	// Id Emoji unique identifier.
+	//
+	// Example: 0193a5e0-7c1a-7000-8000-000000000600
 	Id string `json:"id"`
 
 	// ImageUrl Path of the emoji image on this server (`/api/emojis/{emojiId}/image`), fetched with the caller's token.
+	//
+	// Example: /api/emojis/0193a5e0-7c1a-7000-8000-000000000600/image
 	ImageUrl string `json:"imageUrl"`
 
 	// Shortcode Shortcode used to insert the emoji (e.g. "party_parrot").
+	//
+	// Example: party_parrot
 	Shortcode string `json:"shortcode"`
 }
 
@@ -126,9 +154,13 @@ type ProblemDetails struct {
 	Detail *string `json:"detail,omitempty"`
 
 	// Errors Validation errors when type is urn:burst:error:validation.
+	//
+	// Example: [{"code":"required","location":"body.email","message":"Field 'email' is required"}]
 	Errors *[]ValidationError `json:"errors,omitempty"`
 
 	// Instance URI identifying the specific occurrence.
+	//
+	// Example: /api/channels/ch_0193a5e0-7c1a-7000-8000-000000000010
 	Instance *string `json:"instance,omitempty"`
 
 	// Status HTTP status code.
@@ -178,6 +210,9 @@ type VersionInfo struct {
 	Version string `json:"version"`
 }
 
+// UserId Example: usr_0193a5e0-7c1a-7000-8000-000000000002
+type UserId = string
+
 // Forbidden RFC 9457 problem details for HTTP APIs.
 type Forbidden = ProblemDetails
 
@@ -202,15 +237,21 @@ type CreateCustomEmojiMultipartBody struct {
 	Image openapi_types.File `json:"image"`
 
 	// Shortcode Shortcode for the emoji (e.g. "party_parrot").
+	//
+	// Example: party_parrot
 	Shortcode string `json:"shortcode"`
 }
 
 // UpdateAdminUserJSONBody defines body for UpdateAdminUser for application/json ContentType.
 type UpdateAdminUserJSONBody struct {
 	// Deactivated `true` deactivates the account; `false` reactivates it.
+	//
+	// Example: true
 	Deactivated *bool `json:"deactivated,omitempty"`
 
 	// Role Instance role to give the account.
+	//
+	// Example: moderator
 	Role *UpdateAdminUserJSONBodyRole `json:"role,omitempty"`
 }
 
@@ -311,7 +352,7 @@ type ClientInterface interface {
 	// Returns one user as the admin views them: role, bot or person, and whether the account is deactivated.
 	//
 	// Corresponds with GET /api/admin/users/{userId} (the `GetAdminUser` operationId).
-	GetAdminUser(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAdminUser(ctx context.Context, userId UserId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAdminUserWithBody Update a user (admin)
 	//
@@ -320,7 +361,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-	UpdateAdminUserWithBody(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAdminUserWithBody(ctx context.Context, userId UserId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAdminUser Update a user (admin)
 	//
@@ -329,7 +370,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-	UpdateAdminUser(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAdminUser(ctx context.Context, userId UserId, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetVersion Server and API version
 	//
@@ -363,7 +404,7 @@ func (c *Client) CreateCustomEmojiWithBody(ctx context.Context, contentType stri
 // Returns one user as the admin views them: role, bot or person, and whether the account is deactivated.
 //
 // Corresponds with GET /api/admin/users/{userId} (the `GetAdminUser` operationId).
-func (c *Client) GetAdminUser(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) GetAdminUser(ctx context.Context, userId UserId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAdminUserRequest(c.Server, userId)
 	if err != nil {
 		return nil, err
@@ -382,7 +423,7 @@ func (c *Client) GetAdminUser(ctx context.Context, userId string, reqEditors ...
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-func (c *Client) UpdateAdminUserWithBody(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) UpdateAdminUserWithBody(ctx context.Context, userId UserId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAdminUserRequestWithBody(c.Server, userId, contentType, body)
 	if err != nil {
 		return nil, err
@@ -401,7 +442,7 @@ func (c *Client) UpdateAdminUserWithBody(ctx context.Context, userId string, con
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-func (c *Client) UpdateAdminUser(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+func (c *Client) UpdateAdminUser(ctx context.Context, userId UserId, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateAdminUserRequest(c.Server, userId, body)
 	if err != nil {
 		return nil, err
@@ -460,7 +501,7 @@ func NewCreateCustomEmojiRequestWithBody(server string, contentType string, body
 }
 
 // NewGetAdminUserRequest constructs an http.Request for the GetAdminUser method
-func NewGetAdminUserRequest(server string, userId string) (*http.Request, error) {
+func NewGetAdminUserRequest(server string, userId UserId) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -494,7 +535,7 @@ func NewGetAdminUserRequest(server string, userId string) (*http.Request, error)
 }
 
 // NewUpdateAdminUserRequest calls the generic UpdateAdminUser builder with application/json body
-func NewUpdateAdminUserRequest(server string, userId string, body UpdateAdminUserJSONRequestBody) (*http.Request, error) {
+func NewUpdateAdminUserRequest(server string, userId UserId, body UpdateAdminUserJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
@@ -505,7 +546,7 @@ func NewUpdateAdminUserRequest(server string, userId string, body UpdateAdminUse
 }
 
 // NewUpdateAdminUserRequestWithBody constructs an http.Request for the UpdateAdminUser method, with any body, and a specified content type
-func NewUpdateAdminUserRequestWithBody(server string, userId string, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateAdminUserRequestWithBody(server string, userId UserId, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -627,7 +668,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/admin/users/{userId} (the `GetAdminUser` operationId).
-	GetAdminUserWithResponse(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*GetAdminUserResponse, error)
+	GetAdminUserWithResponse(ctx context.Context, userId UserId, reqEditors ...RequestEditorFn) (*GetAdminUserResponse, error)
 
 	// UpdateAdminUserWithBodyWithResponse Update a user (admin)
 	//
@@ -636,7 +677,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-	UpdateAdminUserWithBodyWithResponse(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error)
+	UpdateAdminUserWithBodyWithResponse(ctx context.Context, userId UserId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error)
 
 	// UpdateAdminUserWithResponse Update a user (admin)
 	//
@@ -645,7 +686,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-	UpdateAdminUserWithResponse(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error)
+	UpdateAdminUserWithResponse(ctx context.Context, userId UserId, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error)
 
 	// GetVersionWithResponse Server and API version
 	//
@@ -655,6 +696,22 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/version (the `GetVersion` operationId).
 	GetVersionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetVersionResponse, error)
+}
+
+// CreateCustomEmojiResponse201Headers the declared response headers of an HTTP 201 response for CreateCustomEmoji
+type CreateCustomEmojiResponse201Headers struct {
+	XRateLimitLimit     *int32
+	XRateLimitPolicy    *string
+	XRateLimitRemaining *int32
+	XRateLimitReset     *int64
+}
+
+// CreateCustomEmojiResponse400Headers the declared response headers of an HTTP 400 response for CreateCustomEmoji
+type CreateCustomEmojiResponse400Headers struct {
+	XRateLimitLimit     *int32
+	XRateLimitPolicy    *string
+	XRateLimitRemaining *int32
+	XRateLimitReset     *int64
 }
 
 // CreateCustomEmojiResponse401Headers the declared response headers of an HTTP 401 response for CreateCustomEmoji
@@ -673,13 +730,19 @@ type CreateCustomEmojiResponse403Headers struct {
 	XRateLimitReset     *int64
 }
 
-// CreateCustomEmojiResponse429Headers the declared response headers of an HTTP 429 response for CreateCustomEmoji
-type CreateCustomEmojiResponse429Headers struct {
-	RetryAfter          *int32
+// CreateCustomEmojiResponse413Headers the declared response headers of an HTTP 413 response for CreateCustomEmoji
+type CreateCustomEmojiResponse413Headers struct {
 	XRateLimitLimit     *int32
 	XRateLimitPolicy    *string
 	XRateLimitRemaining *int32
 	XRateLimitReset     *int64
+}
+
+// CreateCustomEmojiResponse429Headers the declared response headers of an HTTP 429 response for CreateCustomEmoji
+type CreateCustomEmojiResponse429Headers struct {
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int32
 }
 
 // CreateCustomEmojiResponse500Headers the declared response headers of an HTTP 500 response for CreateCustomEmoji
@@ -707,10 +770,16 @@ type CreateCustomEmojiResponse struct {
 	ApplicationproblemJSON429 *RateLimited
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *InternalError
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *CreateCustomEmojiResponse201Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *CreateCustomEmojiResponse400Headers
 	// Headers401 the parsed response headers for an HTTP 401 response
 	Headers401 *CreateCustomEmojiResponse401Headers
 	// Headers403 the parsed response headers for an HTTP 403 response
 	Headers403 *CreateCustomEmojiResponse403Headers
+	// Headers413 the parsed response headers for an HTTP 413 response
+	Headers413 *CreateCustomEmojiResponse413Headers
 	// Headers429 the parsed response headers for an HTTP 429 response
 	Headers429 *CreateCustomEmojiResponse429Headers
 	// Headers500 the parsed response headers for an HTTP 500 response
@@ -823,11 +892,9 @@ type GetAdminUserResponse404Headers struct {
 
 // GetAdminUserResponse429Headers the declared response headers of an HTTP 429 response for GetAdminUser
 type GetAdminUserResponse429Headers struct {
-	RetryAfter          *int32
-	XRateLimitLimit     *int32
-	XRateLimitPolicy    *string
-	XRateLimitRemaining *int32
-	XRateLimitReset     *int64
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int32
 }
 
 // GetAdminUserResponse500Headers the declared response headers of an HTTP 500 response for GetAdminUser
@@ -935,6 +1002,22 @@ func (r GetAdminUserResponse) ContentType() string {
 	return ""
 }
 
+// UpdateAdminUserResponse200Headers the declared response headers of an HTTP 200 response for UpdateAdminUser
+type UpdateAdminUserResponse200Headers struct {
+	XRateLimitLimit     *int32
+	XRateLimitPolicy    *string
+	XRateLimitRemaining *int32
+	XRateLimitReset     *int64
+}
+
+// UpdateAdminUserResponse400Headers the declared response headers of an HTTP 400 response for UpdateAdminUser
+type UpdateAdminUserResponse400Headers struct {
+	XRateLimitLimit     *int32
+	XRateLimitPolicy    *string
+	XRateLimitRemaining *int32
+	XRateLimitReset     *int64
+}
+
 // UpdateAdminUserResponse401Headers the declared response headers of an HTTP 401 response for UpdateAdminUser
 type UpdateAdminUserResponse401Headers struct {
 	XRateLimitLimit     *int32
@@ -961,11 +1044,9 @@ type UpdateAdminUserResponse404Headers struct {
 
 // UpdateAdminUserResponse429Headers the declared response headers of an HTTP 429 response for UpdateAdminUser
 type UpdateAdminUserResponse429Headers struct {
-	RetryAfter          *int32
-	XRateLimitLimit     *int32
-	XRateLimitPolicy    *string
-	XRateLimitRemaining *int32
-	XRateLimitReset     *int64
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int32
 }
 
 // UpdateAdminUserResponse500Headers the declared response headers of an HTTP 500 response for UpdateAdminUser
@@ -981,6 +1062,8 @@ type UpdateAdminUserResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *AdminUser
+	// ApplicationproblemJSON400 the response for an HTTP 400 `application/problem+json` response
+	ApplicationproblemJSON400 *MalformedRequest
 	// ApplicationproblemJSON401 the response for an HTTP 401 `application/problem+json` response
 	ApplicationproblemJSON401 *Unauthorized
 	// ApplicationproblemJSON403 the response for an HTTP 403 `application/problem+json` response
@@ -991,6 +1074,10 @@ type UpdateAdminUserResponse struct {
 	ApplicationproblemJSON429 *RateLimited
 	// ApplicationproblemJSON500 the response for an HTTP 500 `application/problem+json` response
 	ApplicationproblemJSON500 *InternalError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *UpdateAdminUserResponse200Headers
+	// Headers400 the parsed response headers for an HTTP 400 response
+	Headers400 *UpdateAdminUserResponse400Headers
 	// Headers401 the parsed response headers for an HTTP 401 response
 	Headers401 *UpdateAdminUserResponse401Headers
 	// Headers403 the parsed response headers for an HTTP 403 response
@@ -1006,6 +1093,11 @@ type UpdateAdminUserResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r UpdateAdminUserResponse) GetJSON200() *AdminUser {
 	return r.JSON200
+}
+
+// GetApplicationproblemJSON400 returns the response for an HTTP 400 `application/problem+json` response
+func (r UpdateAdminUserResponse) GetApplicationproblemJSON400() *MalformedRequest {
+	return r.ApplicationproblemJSON400
 }
 
 // GetApplicationproblemJSON401 returns the response for an HTTP 401 `application/problem+json` response
@@ -1080,11 +1172,9 @@ type GetVersionResponse401Headers struct {
 
 // GetVersionResponse429Headers the declared response headers of an HTTP 429 response for GetVersion
 type GetVersionResponse429Headers struct {
-	RetryAfter          *int32
-	XRateLimitLimit     *int32
-	XRateLimitPolicy    *string
-	XRateLimitRemaining *int32
-	XRateLimitReset     *int64
+	RateLimit       *string
+	RateLimitPolicy *string
+	RetryAfter      *int32
 }
 
 // GetVersionResponse500Headers the declared response headers of an HTTP 500 response for GetVersion
@@ -1187,7 +1277,7 @@ func (c *ClientWithResponses) CreateCustomEmojiWithBodyWithResponse(ctx context.
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/admin/users/{userId} (the `GetAdminUser` operationId).
-func (c *ClientWithResponses) GetAdminUserWithResponse(ctx context.Context, userId string, reqEditors ...RequestEditorFn) (*GetAdminUserResponse, error) {
+func (c *ClientWithResponses) GetAdminUserWithResponse(ctx context.Context, userId UserId, reqEditors ...RequestEditorFn) (*GetAdminUserResponse, error) {
 	rsp, err := c.GetAdminUser(ctx, userId, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -1202,7 +1292,7 @@ func (c *ClientWithResponses) GetAdminUserWithResponse(ctx context.Context, user
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-func (c *ClientWithResponses) UpdateAdminUserWithBodyWithResponse(ctx context.Context, userId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error) {
+func (c *ClientWithResponses) UpdateAdminUserWithBodyWithResponse(ctx context.Context, userId UserId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error) {
 	rsp, err := c.UpdateAdminUserWithBody(ctx, userId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -1217,7 +1307,7 @@ func (c *ClientWithResponses) UpdateAdminUserWithBodyWithResponse(ctx context.Co
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/admin/users/{userId} (the `UpdateAdminUser` operationId).
-func (c *ClientWithResponses) UpdateAdminUserWithResponse(ctx context.Context, userId string, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error) {
+func (c *ClientWithResponses) UpdateAdminUserWithResponse(ctx context.Context, userId UserId, body UpdateAdminUserJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminUserResponse, error) {
 	rsp, err := c.UpdateAdminUser(ctx, userId, body, reqEditors...)
 	if err != nil {
 		return nil, err
@@ -1306,6 +1396,68 @@ func ParseCreateCustomEmojiResponse(rsp *http.Response) (*CreateCustomEmojiRespo
 	}
 
 	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateCustomEmojiResponse201Headers
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 400:
+		var headers CreateCustomEmojiResponse400Headers
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
 	case rsp.StatusCode == 401:
 		var headers CreateCustomEmojiResponse401Headers
 		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
@@ -1368,15 +1520,8 @@ func ParseCreateCustomEmojiResponse(rsp *http.Response) (*CreateCustomEmojiRespo
 			headers.XRateLimitReset = &value
 		}
 		response.Headers403 = &headers
-	case rsp.StatusCode == 429:
-		var headers CreateCustomEmojiResponse429Headers
-		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.RetryAfter = &value
-		}
+	case rsp.StatusCode == 413:
+		var headers CreateCustomEmojiResponse413Headers
 		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
 			var value int32
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
@@ -1404,6 +1549,30 @@ func ParseCreateCustomEmojiResponse(rsp *http.Response) (*CreateCustomEmojiRespo
 				return nil, err
 			}
 			headers.XRateLimitReset = &value
+		}
+		response.Headers413 = &headers
+	case rsp.StatusCode == 429:
+		var headers CreateCustomEmojiResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.RetryAfter = &value
 		}
 		response.Headers429 = &headers
 	case rsp.StatusCode == 500:
@@ -1665,40 +1834,26 @@ func ParseGetAdminUserResponse(rsp *http.Response) (*GetAdminUserResponse, error
 		response.Headers404 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetAdminUserResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int32
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			}
 			headers.RetryAfter = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitLimit = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitRemaining = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
-			var value int64
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
 	case rsp.StatusCode == 500:
@@ -1758,6 +1913,13 @@ func ParseUpdateAdminUserResponse(rsp *http.Response) (*UpdateAdminUserResponse,
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest MalformedRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationproblemJSON400 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -1796,6 +1958,68 @@ func ParseUpdateAdminUserResponse(rsp *http.Response) (*UpdateAdminUserResponse,
 	}
 
 	switch {
+	case rsp.StatusCode == 200:
+		var headers UpdateAdminUserResponse200Headers
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers200 = &headers
+	case rsp.StatusCode == 400:
+		var headers UpdateAdminUserResponse400Headers
+		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitLimit = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitPolicy = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
+			var value int32
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitRemaining = &value
+		}
+		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
+			var value int64
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			}
+			headers.XRateLimitReset = &value
+		}
+		response.Headers400 = &headers
 	case rsp.StatusCode == 401:
 		var headers UpdateAdminUserResponse401Headers
 		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
@@ -1891,40 +2115,26 @@ func ParseUpdateAdminUserResponse(rsp *http.Response) (*UpdateAdminUserResponse,
 		response.Headers404 = &headers
 	case rsp.StatusCode == 429:
 		var headers UpdateAdminUserResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int32
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			}
 			headers.RetryAfter = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitLimit = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitRemaining = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
-			var value int64
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
 	case rsp.StatusCode == 500:
@@ -2072,40 +2282,26 @@ func ParseGetVersionResponse(rsp *http.Response) (*GetVersionResponse, error) {
 		response.Headers401 = &headers
 	case rsp.StatusCode == 429:
 		var headers GetVersionResponse429Headers
+		if values := rsp.Header.Values("RateLimit"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimit = &value
+		}
+		if values := rsp.Header.Values("RateLimit-Policy"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.RateLimitPolicy = &value
+		}
 		if values := rsp.Header.Values("Retry-After"); len(values) > 0 {
 			var value int32
 			if err := runtime.BindStyledParameterWithOptions("simple", "Retry-After", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
 				return nil, err
 			}
 			headers.RetryAfter = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Limit"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Limit", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitLimit = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Policy"); len(values) > 0 {
-			var value string
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Policy", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitPolicy = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Remaining"); len(values) > 0 {
-			var value int32
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Remaining", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int32"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitRemaining = &value
-		}
-		if values := rsp.Header.Values("X-RateLimit-Reset"); len(values) > 0 {
-			var value int64
-			if err := runtime.BindStyledParameterWithOptions("simple", "X-RateLimit-Reset", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: "int64"}); err != nil {
-				return nil, err
-			}
-			headers.XRateLimitReset = &value
 		}
 		response.Headers429 = &headers
 	case rsp.StatusCode == 500:
